@@ -603,9 +603,14 @@ int os_askfile(const char *prompt, char *fname_buf, int fname_buf_len,
  *   success, returns 'buf'; on failure, including end of file, returns a
  *   null pointer.  
  */
+/* quengle: the game's state to /autosave/ before each line of input (t23run.cpp) */
+extern void quengle_autosave(void);
+
 unsigned char *os_gets(unsigned char *buf, size_t buflen)
 {
     event_t event;
+
+    quengle_autosave();
 
     os_get_buffer(buf, buflen, 0);
 
@@ -705,6 +710,10 @@ int os_gets_timeout(unsigned char *buf, size_t bufl,
     int timeout = 0;
     int initlen = 0;
     event_t event;
+
+    /* quengle: a fresh line, not one resumed after a timeout */
+    if (!timebuf)
+        quengle_autosave();
 
     /* restore saved buffer contents */
     if (timebuf)
