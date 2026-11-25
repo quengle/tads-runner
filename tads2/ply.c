@@ -104,7 +104,10 @@ startover:
          *   a game directly from the command line AND there's an
          *   initRestore function defined. 
          */
-        if (restore_fname == 0 || voc->voccxinitrestore == MCMONINV)
+        /* quengle: a continue from the autosave skips init too (its intro would print above the replayed
+           screen); the save holds everything init sets up, fuses and daemons included */
+        if ((restore_fname == 0 || voc->voccxinitrestore == MCMONINV)
+            && !(restore_fname != 0 && strcmp(restore_fname, "/autosave/tads.sav") == 0))
         {
             ERRBEGIN(ec)
             {
@@ -188,6 +191,16 @@ startover:
             /* push the game file name and run initRestore */
             runpstr(run, restore_buf, dst - restore_buf, 0);
             runfn(run, (objnum)voc->voccxinitrestore, 1);
+        }
+        else if (strcmp(restore_fname, "/autosave/tads.sav") == 0)
+        {
+            /* quengle: quietly; a broken autosave starts the game the usual way */
+            if (fiorso(voc, restore_fname))
+            {
+                runrst(run);
+                voc_stk_ini(voc, (uint)VOC_STACK_SIZE);
+                runfn(run, (objnum)voc->voccxini, 0);
+            }
         }
         else
         {
