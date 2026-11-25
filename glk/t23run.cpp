@@ -293,6 +293,25 @@ void glk_main(void)
     /* presume failure */
     stat = OSEXFAIL;
 
+    /* quengle: continue from the autosave, if there is one: -r before the game file */
+    char *restore_argv[64];
+    if (osfacc(quengle_autosave_path) == 0 && argc > 1 && argc < 60)
+    {
+        int n = 0;
+        restore_argv[n++] = argv[0];
+        /* t3's file safety blocks reading outside the game's folder: let it read (level 1), writes stay in the
+           sandbox (2). our own autosave writes don't go through it */
+        if (engine_ver == VM_GGT_TADS3)
+            restore_argv[n++] = (char *)"-s12";
+        restore_argv[n++] = (char *)"-r";
+        restore_argv[n++] = (char *)quengle_autosave_path;
+        for (int i = 1; i < argc; i++)
+            restore_argv[n++] = argv[i];
+        argc = n;
+        restore_argv[argc] = 0;
+        argv = restore_argv;
+    }
+
     /* see what we have */
     switch(engine_ver)
     {
