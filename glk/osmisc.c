@@ -78,6 +78,40 @@ void os_gen_charmap_filename(char *filename, char *internal_id, char *argv0)
  *   system clock or some other source of an unpredictable and changing
  *   seed value 
  */
+#ifdef __EMSCRIPTEN__
+/*
+ *   Quengle: seeds come from the page's crypto.getRandomValues (emscripten's
+ *   getentropy), not the clock: the page seeds it for a run that has to play
+ *   the same way each time (a random-seed setting, test runs), and leaves it
+ *   random otherwise
+ */
+#include <sys/random.h>
+
+static void page_random_bytes(unsigned char *buf, size_t len)
+{
+    /* getentropy takes at most 256 bytes a call */
+    while (len > 0)
+    {
+        size_t n = len < 256 ? len : 256;
+        getentropy(buf, n);
+        buf += n;
+        len -= n;
+    }
+}
+
+void os_rand(long *seed)
+{
+    uint32_t v;
+    page_random_bytes((unsigned char *)&v, sizeof(v));
+    /* positive, like the time() it replaces */
+    *seed = (long)(v & 0x7fffffff);
+}
+
+void os_gen_rand_bytes(unsigned char *buf, size_t len)
+{
+    page_random_bytes(buf, len);
+}
+#else
 void os_rand(long *seed)
 {
     time_t t;
@@ -125,6 +159,7 @@ void os_gen_rand_bytes(unsigned char *buf, size_t len)
         buf[ct] = (val - 1) & 0xFF;
     }
 }
+#endif
 
 
 /* flush any buffered display output */
