@@ -37,6 +37,10 @@
 
 #include "os.h"
 #include "glk.h"
+#ifdef EMGLKEN
+/* glkunix_fileref_get_filename: os_askfile asks the player for a file through glk */
+#include "glkstart.h"
+#endif
 #ifdef SPATTERLIGHT_GLK
 #include "glkimp.h"
 #endif
