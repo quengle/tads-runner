@@ -371,9 +371,17 @@ static int find_loose(const char *norm, char *out, size_t size)
     if (norm[0] == '/' || strchr(norm, ':') != NULL)
         return 0;
 #ifdef EMGLKEN
-    /* quengle: the page gives the engine its game file only, no folder around it */
-    (void)part; (void)p; (void)info; (void)out; (void)size;
-    return 0;
+    /*
+     *   quengle: a file beside the game is /story/<name>, which the page
+     *   fetches from the app (sibling in emglken.js), its name matched
+     *   ignoring case. plain names only: the app serves no subfolders
+     */
+    (void)part; (void)p; (void)info;
+    if (strchr(norm, '/') != NULL || strlen("/story/") + strlen(norm) >= size)
+        return 0;
+    strcpy(out, "/story/");
+    strcat(out, norm);
+    return osfacc(out) == 0;
 #endif
     if (!game_dir(out, size))
         return 0;
@@ -507,9 +515,19 @@ static glui32 quengle_resource(glui32 usage, const char *path,
             && strcmp(quengle_res[i].path, path) == 0)
             return quengle_res[i].id;
 
-    /* a loose file: not reachable here (find_loose) */
-    if (siz == 0 || (fp = osfoprb(path, OSFTBIN)) == NULL)
+    if ((fp = osfoprb(path, OSFTBIN)) == NULL)
         return 0;
+    /* a loose file is all of it */
+    if (siz == 0)
+    {
+        long end;
+        if (osfseek(fp, 0, OSFSK_END) != 0 || (end = osfpos(fp)) <= 0)
+        {
+            osfcls(fp);
+            return 0;
+        }
+        siz = (unsigned long)end;
+    }
     if (osfseek(fp, (long)ofs, OSFSK_SET) == 0 && (buf = malloc(siz)) != NULL)
     {
         if (osfrbc(fp, buf, siz) == siz)
