@@ -370,6 +370,11 @@ static int find_loose(const char *norm, char *out, size_t size)
 
     if (norm[0] == '/' || strchr(norm, ':') != NULL)
         return 0;
+#ifdef EMGLKEN
+    /* quengle: the page gives the engine its game file only, no folder around it */
+    (void)part; (void)p; (void)info; (void)out; (void)size;
+    return 0;
+#endif
     if (!game_dir(out, size))
         return 0;
 
@@ -492,7 +497,7 @@ static int quengle_res_count = 0;
 static glui32 quengle_resource(glui32 usage, const char *path,
                                unsigned long ofs, unsigned long siz)
 {
-    FILE *fp;
+    osfildef *fp;
     unsigned char *buf;
     glui32 id = 0;
     int i;
@@ -502,27 +507,17 @@ static glui32 quengle_resource(glui32 usage, const char *path,
             && strcmp(quengle_res[i].path, path) == 0)
             return quengle_res[i].id;
 
-    if ((fp = fopen(path, "rb")) == NULL)
+    /* a loose file: not reachable here (find_loose) */
+    if (siz == 0 || (fp = osfoprb(path, OSFTBIN)) == NULL)
         return 0;
-    /* a loose file is all of it */
-    if (siz == 0)
+    if (osfseek(fp, (long)ofs, OSFSK_SET) == 0 && (buf = malloc(siz)) != NULL)
     {
-        long end;
-        if (fseek(fp, 0, SEEK_END) != 0 || (end = ftell(fp)) <= 0)
-        {
-            fclose(fp);
-            return 0;
-        }
-        siz = (unsigned long)end;
-    }
-    if (fseek(fp, (long)ofs, SEEK_SET) == 0 && (buf = malloc(siz)) != NULL)
-    {
-        if (fread(buf, 1, siz, fp) == siz)
+        if (osfrbc(fp, buf, siz) == siz)
             id = usage == giblorb_ID_Snd ? quengle_add_sound(buf, (glui32)siz)
                                          : quengle_add_image(buf, (glui32)siz);
         free(buf);
     }
-    fclose(fp);
+    osfcls(fp);
 
     if (id && quengle_res_count < QUENGLE_RESOURCES_MAX)
     {
