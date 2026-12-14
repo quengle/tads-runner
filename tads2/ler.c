@@ -46,6 +46,7 @@ int errfmt(char *outbuf, int outbufl, char *fmt, int argc, erradef *argv)
             {
             case '\0':
                 --fmt;
+                len = 0;
                 break;
             case '\n':
                 p = "\n";
@@ -76,13 +77,13 @@ int errfmt(char *outbuf, int outbufl, char *fmt, int argc, erradef *argv)
                 break;
                 
             case 'd':
-                sprintf(buf, "%d", argv[argi].erraint);
+                snprintf(buf, sizeof(buf), "%d", argv[argi].erraint);
                 len = strlen(buf);
                 p = buf;
                 break;
                 
             case 'u':
-                sprintf(buf, "%u", argv[argi].erraint);
+                snprintf(buf, sizeof(buf), "%u", argv[argi].erraint);
                 len = strlen(buf);
                 p = buf;
                 break;

@@ -324,7 +324,6 @@ void CTcT3Unasm::disasm_instr(CTcUnasSrc *src, CTcUnasOut *out, char ch_op)
     int i;
     ulong acc;
     char ch[10];
-    ulong prv_ofs = src->get_ofs();
     
     /* get the information on this instruction */
     info = &instr_info[(int)(uchar)ch_op];
@@ -355,7 +354,7 @@ void CTcT3Unasm::disasm_instr(CTcUnasSrc *src, CTcUnasOut *out, char ch_op)
             const char *val = valbuf;
 
             /* note the current offset */
-            prv_ofs = src->get_ofs();
+            ulong prv_ofs = src->get_ofs();
             
             /* read the DATAHOLDER value */
             src->next_byte(ch);
@@ -393,37 +392,37 @@ void CTcT3Unasm::disasm_instr(CTcUnasSrc *src, CTcUnasOut *out, char ch_op)
                 
             case VM_OBJ:
                 dt = "object";
-                sprintf(valbuf, "0x%08lx", t3rp4u(ch+1));
+                snprintf(valbuf, sizeof(valbuf), "0x%08lx", t3rp4u(ch+1));
                 break;
                 
             case VM_PROP:
                 dt = "prop";
-                sprintf(valbuf, "0x%04x", osrp2(ch+1));
+                snprintf(valbuf, sizeof(valbuf), "0x%04x", osrp2(ch+1));
                 break;
                 
             case VM_INT:
                 dt = "int";
-                sprintf(valbuf, "0x%08lx", t3rp4u(ch+1));
+                snprintf(valbuf, sizeof(valbuf), "0x%08lx", t3rp4u(ch+1));
                 break;
 
             case VM_ENUM:
                 dt = "enum";
-                sprintf(valbuf, "0x%08lx", t3rp4u(ch+1));
+                snprintf(valbuf, sizeof(valbuf), "0x%08lx", t3rp4u(ch+1));
                 break;
                 
             case VM_SSTRING:
                 dt = "sstring";
-                sprintf(valbuf, "0x%08lx", t3rp4u(ch+1));
+                snprintf(valbuf, sizeof(valbuf), "0x%08lx", t3rp4u(ch+1));
                 break;
                 
             case VM_LIST:
                 dt = "list";
-                sprintf(valbuf, "0x%08lx", t3rp4u(ch+1));
+                snprintf(valbuf, sizeof(valbuf), "0x%08lx", t3rp4u(ch+1));
                 break;
                 
             case VM_FUNCPTR:
                 dt = "funcptr";
-                sprintf(valbuf, "0x%08lx", t3rp4u(ch+1));
+                snprintf(valbuf, sizeof(valbuf), "0x%08lx", t3rp4u(ch+1));
                 break;
 
             default:

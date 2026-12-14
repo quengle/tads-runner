@@ -23,17 +23,17 @@
 
 /* osparse.c -- convert between character sets as needed */
 
+#include <ctype.h>
+
 #include "os.h"
 #include "glk.h"
+#include "osglk.h"
 
 #ifdef GLK_UNICODE
 
 enum CHARMAPS { OS_UTF8, OS_CP1251, OS_CP1252, OS_MACROMAN, OS_UNKNOWN };
 
 static glui32 os_charmap = OS_UTF8;
-
-glui32 os_parse_chars (unsigned char *buf, glui32 buflen,
-                       glui32 *out, glui32 outlen);
 
 glui32 is_cyrillic(unsigned char ch)
 {
@@ -97,6 +97,10 @@ glui32 is_macroman (unsigned char ch)
         case 0x9A:
             return 1;
 
+        /* bullet (a yen sign in CP1252) */
+        case 0xA5:
+            return 1;
+
         default:
             return 0;
     }
@@ -138,29 +142,45 @@ glui32 identify_chars (unsigned char *buf, glui32 buflen,
     glui32 count_cp1252 = 0;
     glui32 wordlen = 0;
     glui32 cyrilen = 0;
+    glui32 letters = 0;
     glui32 charmap = OS_UNKNOWN;
 
     while (pos < buflen)
     {
         val = buf[pos++];
 
-        count_macroman += is_macroman(val);
+        /*
+         *   A MacRoman dash starting a word, as in "the <D0>elvyn", is more
+         *   likely a CP1252 letter (an eth), so it doesn't count.
+         */
+        if (!((val == 0xD0 || val == 0xD1)
+              && (pos == 1 || buf[pos - 2] == 0x20)
+              && pos < buflen && isalpha(buf[pos])))
+            count_macroman += is_macroman(val);
         count_cp1252 += is_cp1252(val);
 
         if (val != 0x20)
         {
             wordlen++;
             cyrilen += is_cyrillic(val);
+            /* the Russian alphabet proper, not the rarer letters below it */
+            letters += (val >= 0xC0);
         }
         else
         {
-            if (wordlen == cyrilen)
+            /*
+             *   A word all of Cyrillic letters.  An empty word (two spaces
+             *   in a row) isn't one, nor is a word without a letter of the
+             *   alphabet proper, such as a row of bullets in MacRoman.
+             */
+            if (wordlen == cyrilen && letters != 0)
             {
                 charmap = OS_CP1251;
                 break;
             }
             wordlen = 0;
             cyrilen = 0;
+            letters = 0;
         }
     }
 
@@ -236,7 +256,7 @@ glui32 parse_utf8(unsigned char *buf, glui32 buflen,
             }
             res = (((val0 & 0xf)<<12)  & 0x0000f000);
             res |= (((val1 & 0x3f)<<6) & 0x00000fc0);
-            res |= (((val2 & 0x3f))    & 0x0000003f);
+            res |= (val2               & 0x0000003f);
             out[outpos++] = res;
             continue;
         }
@@ -274,7 +294,7 @@ glui32 parse_utf8(unsigned char *buf, glui32 buflen,
             res = (((val0 & 0x7)<<18)   & 0x1c0000);
             res |= (((val1 & 0x3f)<<12) & 0x03f000);
             res |= (((val2 & 0x3f)<<6)  & 0x000fc0);
-            res |= (((val3 & 0x3f))     & 0x00003f);
+            res |= (val3                & 0x00003f);
             out[outpos++] = res;
             continue;
         }

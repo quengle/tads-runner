@@ -659,7 +659,7 @@ CVmNetFile *CVmObjFile::get_filename_arg(
     os_filetype_t file_type, const char *mime_type)
 {
     /* figure the network file access mode */
-    int nmode;
+    int nmode = 0;
     switch (access)
     {
     case VMOBJFILE_ACCESS_READ:
@@ -995,9 +995,14 @@ int CVmObjFile::s_getp_open_text(VMG_ vm_val_t *retval, uint *in_argc,
          *   to the File object, we're abandoning the object.  
          */
         if (netfile != 0)
+        {
             netfile->abandon(vmg0_);
+            netfile = 0;
+        }
     }
     err_end;
+    if (netfile != 0)
+        netfile->abandon(vmg0_);
 
     /* handled */
     return TRUE;
@@ -1165,9 +1170,14 @@ int CVmObjFile::open_binary(VMG_ vm_val_t *retval, uint *in_argc, int mode,
          *   to the new File object, we're abandoning it 
          */
         if (netfile != 0)
+        {
             netfile->abandon(vmg0_);
+            netfile = 0;
+        }
     }
     err_end;
+    if (netfile != 0)
+        netfile->abandon(vmg0_);
 
     /* discard arguments */
     G_stk->discard(argc);
@@ -2012,8 +2022,9 @@ void CVmObjFile::write_text_mode(VMG_ const vm_val_t *val)
 
         /* if we're at a newline, skip it */
         if (rem != 0)
-            ++p, --rem;
-
+		{
+			++p; --rem;
+		}
         /* note where the new chunk starts */
         startp = p;
     }

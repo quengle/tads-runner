@@ -263,9 +263,20 @@ struct out_stream_info
     /* low-level display routine (va_list version) */
     void (*do_print)(out_stream_info *stream, const char *str);
     
-    /* current line position and output column */
-    uchar linepos;
+    /*
+     *   current line position and output column (markup passed through to
+     *   an HTML target takes no columns, so the position can run past 255)
+     */
+    int linepos;
     uchar linecol;
+
+    /*
+     *   the last character of a part of the line flushed out without a
+     *   newline, for the space and punctuation checks that look back
+     *   past the start of linebuf (a mid-line flush empties it, but the
+     *   column stays where it was)
+     */
+    char flushed_char;
 
     /* number of lines on the screen (since last MORE prompt) */
     int linecnt;
@@ -330,6 +341,16 @@ struct out_stream_info
      *   from the output stream and convert it into normal text sequences. 
      */
     int html_target;
+
+    /*
+     *   Where we are in the markup passed through to an HTML target, so
+     *   that "\^" and "\v" leave tag and entity names alone and change
+     *   the first letter of the text after them.  html_in_tag is 0 outside
+     *   a tag, 1 inside one, or the quote character while inside a quoted
+     *   attribute value; html_in_entity is true after the '&' of an entity.
+     */
+    char html_in_tag;
+    int html_in_entity;
 
     /*
      *   Flag indicating that the target uses plain text.  If this flag is
@@ -448,6 +469,7 @@ static void out_state_init(out_stream_info *stream)
     stream->linepos = 0;
     stream->linecol = 0;
     stream->linebuf[0] = '\0';
+    stream->flushed_char = '\0';
 
     /* set normal text attributes */
     stream->cur_attr = 0;
@@ -477,6 +499,8 @@ static void out_state_init(out_stream_info *stream)
 
     /* assume that the underlying system is not HTML-enabled */
     stream->html_target = FALSE;
+    stream->html_in_tag = 0;
+    stream->html_in_entity = FALSE;
 
     /* presume this target accepts OS highlighting sequences */
     stream->plain_text_target = FALSE;
@@ -543,8 +567,13 @@ static void out_init_std(out_stream_info *stream)
      *   so that it knows it has an HTML target - this will ensure that
      *   HTML tags are passed through to the underlying stream, and that
      *   we generate HTML equivalents for our own control sequences 
+     *   (unless the OS layer can turn its HTML off at run time, and has)
      */
+# ifdef os_html_target
+    stream->html_target = os_html_target();
+# else
     stream->html_target = TRUE;
+# endif
 #endif
 }
 
@@ -1177,6 +1206,10 @@ static void outflushn_stream(out_stream_info *stream, int nl)
         {
             /* we're not displaying a newline, so flush what we have */
             os_flush();
+
+            /* the line goes on after what we flushed */
+            if (stream->linepos != 0)
+                stream->flushed_char = stream->linebuf[stream->linepos - 1];
         }
         else
         {
@@ -1191,11 +1224,13 @@ static void outflushn_stream(out_stream_info *stream, int nl)
          *   If we just output a newline, note it.  If we didn't just
          *   output a newline, but we did write out anything else, note
          *   that we're no longer at the start of a line on the underlying
-         *   output device.  
+         *   output device.  (Markup alone doesn't count: it takes no
+         *   columns.)
          */
         if (nl == 1)
             stream->just_did_nl = TRUE;
-        else if (stream->linebuf[stream->preview] != '\0')
+        else if (stream->linebuf[stream->preview] != '\0'
+                 && stream->linecol != 0)
             stream->just_did_nl = FALSE;
     }
 
@@ -1368,6 +1403,7 @@ static void outchar_noxlat_stream(out_stream_info *stream, char c)
 {
     int  i;
     int  qspace;
+    int  markup;
     
     /* check for the special quoted space character */
     if (c == QSPACE)
@@ -1392,8 +1428,40 @@ static void outchar_noxlat_stream(out_stream_info *stream, char c)
         qspace = 0;
     }
 
+    /* the characters of a tag passed through to an HTML target */
+    markup = (stream->html_in_tag != 0);
+
+    /* tag and entity names keep their case */
+    if (stream->html_in_tag)
+    {
+        if (stream->html_in_tag != 1)
+        {
+            if (c == stream->html_in_tag)
+                stream->html_in_tag = 1;
+        }
+        else if (c == '"' || c == '\'')
+            stream->html_in_tag = c;
+        else if (c == '>')
+            stream->html_in_tag = 0;
+    }
+    else if (stream->html_in_entity)
+    {
+        if (!outisal(c) && !outisdg(c) && c != '#')
+            stream->html_in_entity = FALSE;
+    }
+    else if (c == '&' && stream->html_target && stream->html_mode)
+        stream->html_in_entity = TRUE;
+    else if (c == '<' && stream->html_target && stream->html_mode)
+    {
+        /* markup of our own, such as outblank's <BR> */
+        stream->html_in_tag = 1;
+        markup = TRUE;
+    }
+
     /* check for the caps/nocaps flags */
-    if ((stream->capsflag || stream->allcapsflag) && outisal(c))
+    if (stream->html_in_tag || stream->html_in_entity)
+        ;
+    else if ((stream->capsflag || stream->allcapsflag) && outisal(c))
     {
         /* capsflag is set, so capitalize this character */
         if (outislo(c))
@@ -1447,6 +1515,29 @@ static void outchar_noxlat_stream(out_stream_info *stream, char c)
         return;
     }
 
+    /*
+     *   Markup takes no room on the line, and its spaces are kept as they
+     *   are: a tag alone on a line isn't a line of text for outflushn's
+     *   newline, just as the text-only filter, which ate its tags, did not
+     *   count them.
+     */
+    if (markup)
+    {
+        if (stream->linepos + 1 >= MAXWIDTH)
+            outflushn_stream(stream, 0);
+        stream->attrbuf[stream->linepos] = stream->cur_attr;
+        stream->linebuf[stream->linepos++] = c;
+        return;
+    }
+
+    /*
+     *   Markup fills the buffer without taking up columns, so a line full
+     *   of tags runs out of buffer before it runs out of columns: flush it
+     *   first (the most a character adds below is two, for a double space)
+     */
+    if (stream->linepos + 2 >= MAXWIDTH)
+        outflushn_stream(stream, 0);
+
     /* add the character to out output buffer, flushing as needed */
     if (stream->linecol + 1 < G_os_linewidth)
     {
@@ -1464,7 +1555,10 @@ static void outchar_noxlat_stream(out_stream_info *stream, char c)
             && stream->html_pre_level == 0)
         {
             int  pos1 = stream->linepos - 1;
-            char p = stream->linebuf[pos1];     /* check previous character */
+            char p;
+
+            /* check previous character */
+            p = (pos1 >= 0 ? stream->linebuf[pos1] : stream->flushed_char);
 
             /* ignore repeated spaces - collapse into a single space */
             if (outissp(p))
@@ -1487,7 +1581,7 @@ static void outchar_noxlat_stream(out_stream_info *stream, char c)
             if (doublespace)
             {
                 /* find the previous relevant punctuation character */
-                while (pos1 &&
+                while (pos1 > 0 &&
                        (p == '"' || p == '\'' || p == ')' || p == ']'
                         || p == '}'))
                 {
@@ -1522,7 +1616,9 @@ static void outchar_noxlat_stream(out_stream_info *stream, char c)
     if (outissp(c) && c != '\t' && !qspace)
     {
         /* this is a space, so we're at a word break */
-        if (stream->linebuf[stream->linepos - 1] != ' ')
+        if ((stream->linepos != 0
+             ? stream->linebuf[stream->linepos - 1]
+             : stream->flushed_char) != ' ')
         {
             stream->attrbuf[stream->linepos] = stream->cur_attr;
             stream->linebuf[stream->linepos++] = ' ';
@@ -1920,7 +2016,7 @@ static int outformatlen_stream(out_stream_info *stream,
                 }
 
                 /* convert the entire string to lower case for searching */
-                strcpy(fmsbuf_srch, fmsbuf);
+                snprintf(fmsbuf_srch, sizeof(fmsbuf_srch), "%s", fmsbuf);
                 os_strlwr(fmsbuf_srch);
                 
                 /* find the string in the format string table */
@@ -2424,6 +2520,17 @@ static int outformatlen_stream(out_stream_info *stream,
                     outchar_stream(stream, nextout(&s, &slen));
                     break;
                     
+                case '<':
+                    /* 
+                     *   an escaped '<' is text: keep an HTML target from
+                     *   reading it as the start of a tag 
+                     */
+                    if (stream->html_target && stream->html_mode)
+                        outstring_stream(stream, "&lt;");
+                    else
+                        outchar_stream(stream, c);
+                    break;
+
                 default:                 /* just pass invalid escapes as-is */
                     outchar_stream(stream, c);
                     break;
@@ -2470,11 +2577,10 @@ static int outformatlen_stream(out_stream_info *stream,
                 else if (!stricmp(tagbuf, "b")
                          || !stricmp(tagbuf, "i")
                          || !stricmp(tagbuf, "em")
-                         || !stricmp(tagbuf, "strong")
-                         || !stricmp(tagbuf, "tt"))
+                         || !stricmp(tagbuf, "strong"))
                 {
-                    int attr;
-                    
+                    int attr = 0;
+
                     /* choose the attribute flag */
                     switch (tagbuf[0])
                     {
@@ -2496,11 +2602,6 @@ static int outformatlen_stream(out_stream_info *stream,
                     case 's':
                     case 'S':
                         attr = OS_ATTR_STRONG;
-                        break;
-
-                    case 't':
-                    case 'T':
-                        attr = OS_ATTR_MONOSP;
                         break;
                     }
                     
@@ -2656,20 +2757,16 @@ static int outformatlen_stream(out_stream_info *stream,
                 }
                 else if (!stricmp(tagbuf, "pre"))
                 {
-                    if (!is_end_tag) {
-                        /* entering PRE mode: count nesting level, send line break, select monospace font */
+                    /* count the nesting level if starting PRE mode */
+                    if (!is_end_tag)
                         stream->html_pre_level += 1;
-                        outblank_stream(stream);
-                        stream->cur_attr |= OS_ATTR_MONOSP;
-                    } else if (stream->html_pre_level > 0) {
-                        /* ending PRE mode: reduce nesting level */
+
+                    /* surround the PRE block with line breaks */
+                    outblank_stream(stream);
+
+                    /* count the nesting level if ending PRE mode */
+                    if (is_end_tag && stream->html_pre_level != 0)
                         stream->html_pre_level -= 1;
-                        if (stream->html_pre_level == 0)
-                            /* get rid of monospace font if we're completely out of PRE mode */
-                            stream->cur_attr &= (~OS_ATTR_MONOSP);
-                        /* send line break */
-                        outblank_stream(stream);
-                    }
                 }
 
                 /* suppress everything up to the next '>' */
@@ -2707,6 +2804,7 @@ static int outformatlen_stream(out_stream_info *stream,
              */
             char tagbuf[50];
             int is_end_tag;
+            stream->html_in_tag = 1;
             c = read_tag(tagbuf, sizeof(tagbuf), &is_end_tag,
                          &s, &slen, stream);
 
@@ -2720,8 +2818,13 @@ static int outformatlen_stream(out_stream_info *stream,
                     stream->html_pre_level -= 1;
             }
 
-            /* copy the last character after the tag to the stream */
-            outchar_stream(stream, c);
+            /*
+             *   copy the last character after the tag to the stream; a
+             *   string can end in the tag's name ("<FONT", with the
+             *   attributes in the next string), and the end isn't one
+             */
+            if (c != '\0')
+                outchar_stream(stream, c);
         }
         else
         {
@@ -3183,7 +3286,7 @@ int tiologopn(tiocxdef *ctx, char *fn)
         return 1;
 
     /* save the filename for later */
-    strcpy(logfname, fn);
+    snprintf(logfname, sizeof(logfname), "%s", fn);
 
     /* open the new file */
     logfp = osfopwt(fn, OSFTLOG);

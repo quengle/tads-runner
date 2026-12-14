@@ -191,7 +191,7 @@ vm_obj_id_t CVmObjStringBuffer::create_from_stack(
     VMG_ const uchar **pc_ptr, uint argc)
 {
     vm_obj_id_t id;
-    int alo, inc;
+    int alo=0, inc=0;
 
     /* get the arguments */
     if (argc == 0)
@@ -1009,7 +1009,8 @@ void CVmObjStringBuffer::splice_text(VMG_ vm_obj_id_t self,
     splice_move(vmg_ idx, del_chars, ins_chars);
 
     /* copy in the characters */
-    memcpy(get_ext()->buf + idx, src, ins_chars * sizeof(get_ext()->buf[0]));
+    if (ins_chars > 0 && src != 0)
+        memcpy(get_ext()->buf + idx, src, ins_chars * sizeof(get_ext()->buf[0]));
 }
 
 /* 

@@ -73,6 +73,7 @@ int CVmFormatterLog::open_log_file(VMG_ const char *fname)
     }
     err_catch_disc
     {
+        if (nf != 0) { nf->abandon(vmg0_); }
         nf = 0;
     }
     err_end;
@@ -731,9 +732,9 @@ void CVmFormatter::write_tab(VMG_ int indent, int multiple)
          *   the underlying system is HTML - generate an appropriate <TAB>
          *   sequence to produce the desired effect 
          */
-        sprintf(buf, "<TAB %s=%d>",
-                indent != 0 ? "INDENT" : "MULTIPLE",
-                indent != 0 ? indent : multiple);
+        snprintf(buf, sizeof(buf), "<TAB %s=%d>",
+                 indent != 0 ? "INDENT" : "MULTIPLE",
+                 indent != 0 ? indent : multiple);
             
         /* write it out */
         buffer_string(vmg_ buf);
@@ -2211,6 +2212,7 @@ int CVmConsole::open_script_file(VMG_ const char *fname,
     err_catch_disc
     {
         /* failed - no network file */
+        if (nf != 0) { nf->abandon(vmg0_); }
         nf = 0;
     }
     err_end;
@@ -2430,6 +2432,7 @@ int CVmConsole::open_command_log(VMG_ const char *fname, int event_script)
     err_catch_disc
     {
         /* failed - no network file */
+        if (nf != 0) { nf->abandon(vmg0_); }
         nf = 0;
     }
     err_end;
@@ -2659,7 +2662,9 @@ void CVmConsole::log_event(VMG_ const char *tag,
         /* if the tag has < > delimiters, remove them */
         size_t taglen = strlen(tag);
         if (tag[0] == '<')
-            ++tag, --taglen;
+		{
+			++tag; --taglen;
+		}
         if (taglen != 0 && tag[taglen-1] == '>')
             --taglen;
 
@@ -3166,11 +3171,20 @@ int CVmConsole::read_event_script(VMG_ int *evt, char *buf, size_t buflen,
             if (*evt == OS_EVT_KEY)
             {
                 if (strcmp(buf, "[enter]") == 0)
-                    strcpy(buf, "\n");
+                {
+                    strncpy(buf, "\n", buflen - 1);
+                    buf[buflen - 1] = '\0';
+                }
                 else if (strcmp(buf, "[tab]") == 0)
-                    strcpy(buf, "\t");
+                {
+                    strncpy(buf, "\t", buflen - 1);
+                    buf[buflen - 1] = '\0';
+                }
                 else if (strcmp(buf, "[space]") == 0)
-                    strcpy(buf, " ");
+                {
+                    strncpy(buf, " ", buflen - 1);
+                    buf[buflen - 1] = '\0';
+                }
             }
         }
         else
@@ -3904,8 +3918,14 @@ CVmConsoleBanner::CVmConsoleBanner(void *banner_handle, int win_type,
     banner_ = banner_handle;
 
     /* get osifc-level information on the banner */
+    /*
+     *   A banner created at size zero has no window to ask
+     *   yet.  A text banner still wraps in the OS layer (glk/oshtml.c), as
+     *   it must in HTML mode: the formatter would count tags as text, and
+     *   could break a line inside one.
+     */
     if (!os_banner_getinfo(banner_, &info))
-        info.os_line_wrap = FALSE;
+        info.os_line_wrap = (win_type == OS_BANNER_TYPE_TEXT);
 
     /* 
      *   If it's a text grid window, don't do any line wrapping.  Text grids

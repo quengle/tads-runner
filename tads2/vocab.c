@@ -860,19 +860,26 @@ static void vocerr_va_prep(voccxdef *ctx, struct vocerr_va_info *info,
              *   instead of the default message 
              */
             p = (char *)runpopstr(rcx);
-            len = osrp2(p) - 2;
-            p += 2;
-            if (len > sizeof(info->user_msg) - 1)
-                len = sizeof(info->user_msg) - 1;
-            memcpy(info->user_msg, p, len);
-            info->user_msg[len] = '\0';
+            if (p != 0)
+            {
+                len = osrp2(p) - 2;
+                p += 2;
+                if (len > sizeof(info->user_msg) - 1)
+                    len = sizeof(info->user_msg) - 1;
+                memcpy(info->user_msg, p, len);
+                info->user_msg[len] = '\0';
 
-            /* use the returned string as the message to display */
-            info->fmt = info->user_msg;
+                /* use the returned string as the message to display */
+                info->fmt = info->user_msg;
 
-            /* use the remainder of the buffer for the final formatting */
-            info->outp = info->user_msg + len + 1;
-            info->outsiz = sizeof(info->user_msg) - len - 1;
+                /* use the remainder of the buffer for the final formatting */
+                info->outp = info->user_msg + len + 1;
+                info->outsiz = sizeof(info->user_msg) - len - 1;
+            }
+            else
+            {
+                rundisc(rcx);
+            }
         }
         else
         {
@@ -893,16 +900,87 @@ static void vocerr_va_prep(voccxdef *ctx, struct vocerr_va_info *info,
  *   call.  va_start/va_end must be used twice to ensure that the argptr is
  *   property re-initialized for the call to this routine.  
  */
+/*
+ *   Make a format string from a parseError/parseErrorParam message that
+ *   can safely be given the arguments of the default message 'f'.  Each
+ *   %s, %d or %c in the game's message takes the conversion of the
+ *   corresponding argument in 'f' (parseErrorParam gets a %c argument as a
+ *   one-character string, so a game may well write %s for it), and any
+ *   other '%' -- a game format string such as "%you%", or a conversion
+ *   beyond the arguments there are -- is displayed literally.
+ */
+static void vocerr_safe_fmt(char *dst, const char *user, const char *f)
+{
+    const char *fp = f;
+
+    for ( ; *user != '\0' ; ++user)
+    {
+        char conv = 0;
+
+        if (*user != '%')
+        {
+            *dst++ = *user;
+            continue;
+        }
+
+        /* "%%" stays a single '%', as printf would have it */
+        if (user[1] == '%')
+        {
+            *dst++ = '%';
+            *dst++ = '%';
+            ++user;
+            continue;
+        }
+
+        /* find the next argument in the default message */
+        if (user[1] == 's' || user[1] == 'd' || user[1] == 'c')
+        {
+            for ( ; *fp != '\0' ; ++fp)
+            {
+                if (*fp == '%' && (fp[1] == 's' || fp[1] == 'd'
+                                   || fp[1] == 'c'))
+                {
+                    conv = fp[1];
+                    fp += 2;
+                    break;
+                }
+            }
+        }
+
+        if (conv != 0)
+        {
+            *dst++ = '%';
+            *dst++ = conv;
+            ++user;
+        }
+        else
+        {
+            *dst++ = '%';
+            *dst++ = '%';
+        }
+    }
+    *dst = '\0';
+}
+
 static void vocerr_va(voccxdef *ctx, struct vocerr_va_info *info,
                       int err, char *f, va_list argptr)
 {
     char *buf;
-    
+    char safe_fmt[2 * sizeof(info->user_msg)];
+    char *fmt = info->fmt;
+
     /* turn on output */
     (void)tioshow(ctx->voccxtio);
 
+    /* a message from the game must not take arguments that aren't there */
+    if (fmt != f)
+    {
+        vocerr_safe_fmt(safe_fmt, fmt, f);
+        fmt = safe_fmt;
+    }
+
     /* build the string to display */
-    if (os_vasprintf(&buf, info->fmt, argptr) >= 0)
+    if (os_vasprintf(&buf, fmt, argptr) >= 0)
     {
         /* display it */
         tioputs(ctx->voccxtio, buf);
@@ -1822,7 +1900,7 @@ startover:
                      *   this must be a brand new command.  Replace the
                      *   original command with the new command.  
                      */
-                    strcpy(orgbuf, oopsbuf);
+                    snprintf(orgbuf, VOCBUFSIZ, "%s", oopsbuf);
 
                     /* 
                      *   forget we had an unknown word so that we're sure
@@ -1866,7 +1944,7 @@ startover:
             int     cnt;
             
             (void)tioshow(ctx->voccxtio);
-            sprintf(buf, "... %s (", cmd[cur]);
+            snprintf(buf, sizeof(buf), "... %s (", cmd[cur]);
             p = buf + strlen(buf);
             cnt = 0;
             for (i = 0 ; i < sizeof(type_names)/sizeof(type_names[0]) ; ++i)
@@ -1874,7 +1952,7 @@ startover:
                 if (t & (1 << i))
                 {
                     if (cnt) *p++ = ',';
-                    strcpy(p, type_names[i]);
+                    strncpy(p, type_names[i], sizeof(buf) - 1 - (p - buf));
                     p += strlen(p);
                     ++cnt;
                 }
@@ -2067,11 +2145,11 @@ static int vocgol(voccxdef *ctx, objnum *list, uint *flags, char **wrdlst,
     {
         char buf[128];
 
-        sprintf(buf, "... %s (treating as %s%s)\\n", wrd,
-                (wrdtyp == PRP_ADJ ? "adjective" :
-                 wrdtyp == PRP_NOUN ? "noun" :
-                 wrdtyp == PRP_INVALID ? "unknown" : "plural"),
-                (wrdtyp == PRP_NOUN && try_plural ? " + plural" : ""));
+        snprintf(buf, sizeof(buf), "... %s (treating as %s%s)\\n", wrd,
+                 (wrdtyp == PRP_ADJ ? "adjective" :
+                  wrdtyp == PRP_NOUN ? "noun" :
+                  wrdtyp == PRP_INVALID ? "unknown" : "plural"),
+                 (wrdtyp == PRP_NOUN && try_plural ? " + plural" : ""));
         tioputs(ctx->vocxtio, buf);
     }
 
@@ -2224,7 +2302,7 @@ static void vocaddof(voccxdef *ctx, char *buf)
         buf[len + oldlen] = '\0';
     }
     else
-        strcat(buf, "of");
+        strncat(buf, "of", VOCBUFSIZ - strlen(buf) - 1);
 }
 
 /* ------------------------------------------------------------------------ */
@@ -2443,13 +2521,13 @@ void voc_make_obj_name(voccxdef *ctx, char *namebuf, char *cmd[],
         if (voc_check_special(ctx, cmd[i], VOCW_OF))
             vocaddof(ctx, namebuf);
         else
-            strcat(namebuf, cmd[i]);
-        
+            strncat(namebuf, cmd[i], VOCBUFSIZ - strlen(namebuf) - 1);
+
         if (cmd[i][strlen(cmd[i])-1] == '.' && i + 1 < lastwrd)
-            strcat(namebuf, "\\");
+            strncat(namebuf, "\\", VOCBUFSIZ - strlen(namebuf) - 1);
 
         if (i + 1 < lastwrd)
-            strcat(namebuf, " ");
+            strncat(namebuf, " ", VOCBUFSIZ - strlen(namebuf) - 1);
     }
 }
 
@@ -2780,7 +2858,7 @@ static int vocg1o(voccxdef *ctx, char *cmd[], int typelist[],
     firstwrd = cur;
 
     /* scan words for inclusion in this noun phrase */
-    for (found_plural = FALSE, unknown_count = 0, l1 = 0 ; ; )
+    for (found_plural = FALSE, unknown_count = 0 ; ; )
     {
         if (cmd[cur] == (char *)0)
             break;
@@ -3583,8 +3661,8 @@ void voc_parse_np(voccxdef *ctx)
         {
             uchar *sublstp;
             int j;
-            int firstidx;
-            int lastidx;
+            int firstidx = 0;
+            int lastidx = 0;
 
             /* store the list type prefix */
             *lstp++ = DAT_LIST;
@@ -4235,7 +4313,7 @@ void voc_parse_disambig(voccxdef *ctx)
             ctx_copy.voccxredo = TRUE;
 
             /* copy the response into the command buffer */
-            strcpy(cmdbuf, oopsbuf);
+            snprintf(cmdbuf, VOCBUFSIZ, "%s", oopsbuf);
         }
         else
         {
@@ -4285,7 +4363,7 @@ void voc_parse_disambig(voccxdef *ctx)
                 if (i == unk_idx)
                 {
                     /* insert the replacement text */
-                    strcpy(p, rpl_text);
+                    snprintf(p, VOCBUFSIZ - (p - cmdbuf), "%s", rpl_text);
                 }
                 else if (*cmd[i] == '"')
                 {
@@ -4337,7 +4415,7 @@ void voc_parse_disambig(voccxdef *ctx)
                 else
                 {
                     /* copy this word */
-                    strcpy(p, cmd[i]);
+                    snprintf(p, VOCBUFSIZ - (p - cmdbuf), "%s", cmd[i]);
                 }
 
                 /* move past this token */
@@ -5278,7 +5356,7 @@ int vocdisambig(voccxdef *ctx, vocoldef *outlist, vocoldef *inlist,
     prpnum    listprop;
     uchar    *save_sp;
     int       old_unknown, old_lastunk;
-    int       err;
+    int       err = 0;
     int       still_ambig;
 
     voc_enter(ctx, &save_sp);
@@ -6007,17 +6085,17 @@ int vocdisambig(voccxdef *ctx, vocoldef *outlist, vocoldef *inlist,
                     {
                         /* quote the space if the last word ended with '.' */
                         if (p[strlen(p)-1] == '.')
-                            strcat(usrobj, "\\");
+                            strncat(usrobj, "\\", VOCBUFSIZ - strlen(usrobj) - 1);
 
                         /* add the space */
-                        strcat(usrobj, " ");
+                        strncat(usrobj, " ", VOCBUFSIZ - strlen(usrobj) - 1);
                     }
 
                     /* add the current word, or "of" if it's "of" */
                     if (voc_check_special(ctx, p, VOCW_OF))
                         vocaddof(ctx, usrobj);
                     else
-                        strcat(usrobj, p);
+                        strncat(usrobj, p, VOCBUFSIZ - strlen(usrobj) - 1);
                 }
             }
 
@@ -6074,7 +6152,6 @@ int vocdisambig(voccxdef *ctx, vocoldef *outlist, vocoldef *inlist,
                     /* there are visible items - complain about them */
                     cnt = cnt3;
                     cantreach_list = list3;
-                    noreach = TRUE;
 
                     /* give the cantReach message, even for multiple objects */
                     goto noreach1;
@@ -6698,7 +6775,7 @@ int vocdisambig(voccxdef *ctx, vocoldef *outlist, vocoldef *inlist,
                                (int)VOCBUFSIZ, 2) == VOCREAD_REDO)
                 {
                     /* they want to treat the input as a new command */
-                    strcpy(cmdbuf, disnewbuf);
+                    snprintf(cmdbuf, VOCBUFSIZ, "%s", disnewbuf);
                     ctx->voccxunknown = 0;
                     ctx->voccxredo = TRUE;
                     err = VOCERR(43);
@@ -6706,7 +6783,7 @@ int vocdisambig(voccxdef *ctx, vocoldef *outlist, vocoldef *inlist,
                 }
 
                 /*
-                 *   parse the response 
+                 *   parse the response
                  */
 
                 /* tokenize the list */
@@ -6751,7 +6828,7 @@ int vocdisambig(voccxdef *ctx, vocoldef *outlist, vocoldef *inlist,
                      *   there's an unknown word or other problem - retry
                      *   the input as an entirely new command 
                      */
-                    strcpy(cmdbuf, disnewbuf);
+                    snprintf(cmdbuf, VOCBUFSIZ, "%s", disnewbuf);
                     ctx->voccxunknown = 0;
                     ctx->voccxredo = TRUE;
                     err = VOCERR(2);
@@ -7034,28 +7111,28 @@ int vocdisambig(voccxdef *ctx, vocoldef *outlist, vocoldef *inlist,
                                          *   replace the entire adjective
                                          *   phrase with "such" 
                                          */
-                                        strcpy(newobj, "such");
+                                        strncpy(newobj, "such", VOCBUFSIZ);
 
-                                        /* 
+                                        /*
                                          *   stop here - don't add any
                                          *   more, since "such" is the
-                                         *   whole thing 
+                                         *   whole thing
                                          */
                                         break;
                                     }
                                     
                                     /* add a space if we have a prior word */
                                     if (newobj[0] != '\0')
-                                        strcat(newobj, " ");
+                                        strncat(newobj, " ", VOCBUFSIZ - strlen(newobj) - 1);
 
                                     /* add this word */
-                                    strcat(newobj, p);
+                                    strncat(newobj, p, VOCBUFSIZ - strlen(newobj) - 1);
                                 }
                             }
                             else
                             {
                                 /* no noun phrase found */
-                                strcpy(newobj, "such");
+                                strncpy(newobj, "such", VOCBUFSIZ);
                             }
 
                             /* didn't find anything - complain and give up */
@@ -7096,7 +7173,7 @@ int vocdisambig(voccxdef *ctx, vocoldef *outlist, vocoldef *inlist,
                         }
                         
                         /* retry as an entire new command */
-                        strcpy(cmdbuf, disnewbuf);
+                        snprintf(cmdbuf, VOCBUFSIZ, "%s", disnewbuf);
                         ctx->voccxunknown = 0;
                         ctx->voccxredo = TRUE;
                         err = VOCERR(43);
@@ -7118,9 +7195,8 @@ int vocdisambig(voccxdef *ctx, vocoldef *outlist, vocoldef *inlist,
      */
     if (still_ambig)
         err = VOCERR(44);
-
-    /* no error */
-    err = 0;
+    else
+        err = 0;
 
 done:
     ERRCLEAN(ctx->voccxerr)
@@ -7152,8 +7228,8 @@ static int vocready(voccxdef *ctx, char *cmd[], int *typelist, int cur,
         {
             char buf[128];
             
-            sprintf(buf, ". executing verb:  %s %s\\n",
-                    vverb, vprep ? vprep : "");
+            snprintf(buf, sizeof(buf), ". executing verb:  %s %s\\n",
+                     vverb, vprep ? vprep : "");
             tioputs(ctx->vocxtio, buf);
         }
 
@@ -7915,7 +7991,7 @@ static int voc1cmd(voccxdef *ctx, char *cmd[], char *cmdbuf,
 done:
     /* copy back the command if we need to redo */
     if (ctx->voccxredo && cmdbuf != origcmdbuf)
-        strcpy(origcmdbuf, cmdbuf);
+        snprintf(origcmdbuf, VOCBUFSIZ, "%s", cmdbuf);
                     
     /* return the status */
     VOC_RETVAL(ctx, save_sp, retval);
@@ -8168,7 +8244,7 @@ void *voc_stk_alo(voccxdef *ctx, uint siz)
         char buf[20];
         
         maxsiz = ctx->voc_stk_cur - ctx->voc_stk_ptr;
-        sprintf(buf, "%u\n", maxsiz);
+        snprintf(buf, sizeof(buf), "%u\n", maxsiz);
         os_printz(buf);
     }
 }

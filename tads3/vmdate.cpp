@@ -121,8 +121,9 @@ public:
     CVmDateLocale(VMG0_)
     {
         /* get the state Vector from the Date static class state holder */
-        const vm_val_t *val = vm_classobj_for(CVmObjDate)->get_class_state();
-        vecid = val->typ == VM_OBJ ? val->val.obj : VM_INVALID_OBJ;
+        CVmObjClass *classobj = vm_classobj_for(CVmObjDate);
+        const vm_val_t *val = classobj != 0 ? classobj->get_class_state() : 0;
+        vecid = val != 0 && val->typ == VM_OBJ ? val->val.obj : VM_INVALID_OBJ;
         vec = vm_objid_cast(CVmObjVector, vecid);
     }
 
@@ -496,6 +497,37 @@ struct date_parse_result
         tz = 0;
     }
 
+    date_parse_result(date_parse_result &src)
+    {
+        cal = src.cal;
+        era = src.era;
+        yy = src.yy;
+        mm = src.mm;
+        dd = src.dd;
+        w = src.w;
+        yy_needs_century = src.yy_needs_century;
+        ampm = src.ampm;
+        hh = src.hh;
+        mi = src.mi;
+        ss = src.ss;
+        ms = src.ms;
+        tz = src.tz;
+        tzofs = src.tzofs;
+        pera = src.pera;
+        pyy = src.pyy;
+        pmm = src.pmm;
+        pdd = src.pdd;
+        pdoy = src.pdoy;
+        pw = src.pw;
+        pampm = src.pampm;
+        phh = src.phh;
+        pmi = src.pmi;
+        pss = src.pss;
+        pms = src.pms;
+        punix = src.punix;
+        ptz = src.ptz;
+    }
+
     /* translate a time from local to UTC using our parsed timezone info */
     void local_to_utc(int32_t &dayno, int32_t &daytime)
     {
@@ -788,7 +820,7 @@ static int match_digits(int &acc, const char *&str, size_t &len,
                 continue;
 
             /* it doesn't match; simply say on the same input character */
-            --p, ++rem;
+			--p; ++rem;
             continue;
         }
         
@@ -831,8 +863,9 @@ static int match_lit(const char *&str, size_t &len,
     /* if the template starts with "^", it means do not fold case */
     int fold_case = TRUE;
     if (litlen != 0 && *lit == '^')
-        fold_case = FALSE, ++lit, --litlen;
-
+	{
+		fold_case = FALSE; ++lit; --litlen;
+	}
     /* try matching the template text */
     size_t matchlen;
     if (fold_case)
@@ -952,7 +985,7 @@ static int match_list(int &acc, const char *&str, size_t &len,
         else if (*p == '=')
         {
             /* alias - just skip the '=' */
-            ++p, --rem;
+			++p; --rem;
         }
 
         /* on to the next item */
@@ -993,7 +1026,7 @@ static int match_tzofs(VMG_ date_parse_result *res,
     int s = (*p == '+' ? 1 : -1);
 
     /* skip the sign */
-    ++p, --rem;
+	++p; --rem;
 
     /* 
      *   Get the "hh".  If the "GMT" literal was present, allow a single
@@ -1012,7 +1045,7 @@ static int match_tzofs(VMG_ date_parse_result *res,
     if (rem != 0 && *p == ':')
     {
         /* skip the ":", then require the minutes */
-        ++p, --rem;
+		++p; --rem;
         if (!match_digits(mi, p, rem, "0509", part))
             return FALSE;
     }
@@ -1026,7 +1059,7 @@ static int match_tzofs(VMG_ date_parse_result *res,
     int ss = 0;
     if (rem != 0 && *p == ':')
     {
-        ++p, --rem;
+		++p; --rem;
         if (!match_digits(ss, p, rem, "0509", part))
             return FALSE;
     }
@@ -1327,13 +1360,15 @@ int CVmObjDate::parse_string_fmt(VMG_ date_parse_result *res,
                         && strchr("1234567", str[1]) != 0)
                     {
                         d = value_of_digit(str[1]);
-                        str += 2, len -= 2;
+						str += 2;
+						len -= 2;
                         res->pw.len += 2;
                     }
                     else if (len >= 1 && strchr("1234567", str[0]) != 0)
                     {
                         d = value_of_digit(str[0]);
-                        str += 1, len -= 1;
+						str += 1;
+						len -= 1;
                         res->pw.len += 1;
                     }
                     
@@ -1592,7 +1627,10 @@ int CVmObjDate::parse_string_fmt(VMG_ date_parse_result *res,
                          *   otherwise note any non-zero trailing digits 
                          */
                         if (mul > 1)
-                            acc *= 10, acc += value_of_digit(*str);
+						{
+							acc *= 10;
+							acc += value_of_digit(*str);
+						}
                         else if (*str != '0')
                             trailing = 1;
                     }
@@ -1637,12 +1675,12 @@ int CVmObjDate::parse_string_fmt(VMG_ date_parse_result *res,
                 int s = 1;
                 if (len >= 2 && str[0] == '-' && is_digit(str[1]))
                 {
-                    res->punix.p = str, res->punix.len = 1;
-                    s = -1, ++str, --len;
+					res->punix.p = str; res->punix.len = 1;
+					s = -1; ++str; --len;
                 }
                 else if (len >= 1 && is_digit(str[0]))
                 {
-                    res->punix.p = str, res->punix.len = 0;
+					res->punix.p = str; res->punix.len = 0;
                 }
                 else
                     return FALSE;
@@ -2303,7 +2341,7 @@ vm_obj_id_t CVmObjDate::create_from_stack(VMG_ const uchar **pc_ptr, uint argc)
              && (str = G_stk->get(1)->get_as_string(vmg0_)) != 0)
     {
         /* check the type code */
-        double dn, dms;
+        double dn = 0, dms;
         if (vmb_get_len(str) == 1 && (str[2] == 'U' || str[2] == 'u'))
         {
             /* 
@@ -3186,7 +3224,8 @@ size_t CVmObjDate::format_date(VMG_ char *buf, size_t buflen,
         if (*fmt == '%' && fmtlen >= 2)
         {
             /* skip the '%' */
-            ++fmt, --fmtlen;
+			++fmt;
+			--fmtlen;
 
             /* parse flags */
             int pound = FALSE;
@@ -3202,7 +3241,7 @@ size_t CVmObjDate::format_date(VMG_ char *buf, size_t buflen,
                 if (fmtlen >= 2 && *fmt == '#')
                 {
                     pound = found_flag = TRUE;
-                    ++fmt, --fmtlen;
+					++fmt; --fmtlen;
                 }
                 
                 /* ' ' and '\ ' (replace leading zeros with spaces) */
@@ -3210,21 +3249,21 @@ size_t CVmObjDate::format_date(VMG_ char *buf, size_t buflen,
                 {
                     leadsp = *fmt;
                     found_flag = TRUE;
-                    ++fmt, --fmtlen;
+					++fmt; --fmtlen;
                 }
 
                 /* check for '-' flag */
                 if (fmtlen >= 2 && *fmt == '-')
                 {
                     minus = found_flag = TRUE;
-                    ++fmt, --fmtlen;
+					++fmt; --fmtlen;
                 }
 
                 /* check for '&' flag */
                 if (fmtlen >= 2 && *fmt == '&')
                 {
                     roman = found_flag = TRUE;
-                    ++fmt, --fmtlen;
+					++fmt; --fmtlen;
                 }
             }
 
@@ -3271,7 +3310,10 @@ size_t CVmObjDate::format_date(VMG_ char *buf, size_t buflen,
 
                     /* if the time is past noon, it's on the next day */
                     if (dt > 12*60*60*1000)
-                        dn += 1, dt -= 12*60*60*1000;
+					{
+						dn += 1;
+						dt -= 12*60*60*1000;
+					}
 
                     /* 
                      *   figure the combined date/time value, adjusting the
@@ -3451,9 +3493,13 @@ size_t CVmObjDate::format_date(VMG_ char *buf, size_t buflen,
 
                     /* advance our buffer pointer past the copied text */
                     if (buflen >= l)
-                        buflen -= l, buf += l;
+					{
+						buflen -= l; buf += l;
+					}
                     else
-                        buf += buflen, buflen = 0;
+					{
+						buf += buflen; buflen = 0;
+					}
                 }
                 break;
 
@@ -3495,7 +3541,10 @@ size_t CVmObjDate::format_date(VMG_ char *buf, size_t buflen,
                 {
                     int32_t o = tzofs;
                     if (o < 0)
-                        wrtch('-'), o = -o;
+					{
+						wrtch('-');
+						o = -o;
+					}
                     else
                         wrtch('+');
 
@@ -3550,7 +3599,7 @@ size_t CVmObjDate::format_date(VMG_ char *buf, size_t buflen,
 
                     /* format it to a buffer and copy to the output */
                     char ubuf[60];
-                    sprintf(ubuf, "%.0lf", utime);
+                    snprintf(ubuf, sizeof(ubuf), "%.0lf", utime);
                     wrtstr(ubuf);
                 }
                 break;

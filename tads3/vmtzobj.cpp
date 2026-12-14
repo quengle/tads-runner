@@ -311,7 +311,10 @@ void CVmObjTimeZone::save_to_file(VMG_ class CVmFile *fp)
 
     /* if this is the system's local zone, use ":local" as the name */
     if (G_tzcache->is_local_zone(tz))
-        name = ":local", namelen = 6;
+	{
+		name = ":local";
+		namelen = 6;
+	}
 
     /* query the zone data */
     vmtzquery q;
@@ -347,7 +350,8 @@ void CVmObjTimeZone::restore_from_file(VMG_ vm_obj_id_t self,
 
     /* read the abbreviation */
     fp->read_str_byte_prefix(desc.std_abbr, sizeof(desc.std_abbr));
-    strcpy(desc.dst_abbr, desc.std_abbr);
+    strncpy(desc.dst_abbr, desc.std_abbr, sizeof(desc.dst_abbr) - 1);
+    desc.dst_abbr[sizeof(desc.dst_abbr) - 1] = '\0';
 
     /* read the length and name */
     char name[256];

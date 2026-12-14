@@ -1224,7 +1224,10 @@ re_status_t CRegexParser::compile(const char *expr_str, size_t exprlen,
 
             /* skip everything up to the closing ">" */
             while (exprchars > 0 && expr.getch() != '>')
-                expr.inc(), --exprchars ;
+			{
+				expr.inc();
+				--exprchars ;
+			}
             break;
 
         case '%':
@@ -1527,7 +1530,10 @@ re_status_t CRegexParser::compile(const char *expr_str, size_t exprlen,
                         {
                             /* skip until we find the matching '}' */
                             while (exprchars > 1 && expr.getch_at(1) != '}')
-                                expr.inc(), --exprchars;
+							{
+								expr.inc();
+								--exprchars;
+							}
                             
                             /* go back for anything that follows */
                             continue;
@@ -1559,10 +1565,6 @@ re_status_t CRegexParser::compile(const char *expr_str, size_t exprlen,
                         if (var_id >= pat->loop_var_cnt)
                             pat->loop_var_cnt = var_id + 1;
 
-                        /* presume neither min nor max will be specified */
-                        min_val = -1;
-                        max_val = -1;
-                        
                         /* skip the current character and the '{' */
                         expr.inc();
                         expr.inc();
@@ -3941,7 +3943,7 @@ int CRegexSearcher::search(const char *entirestr, const char *str, size_t len,
      *   pattern or run out of string to test. 
      */
     utf8_ptr p;
-    for (p.set((char *)str) ; p.getptr() <= max_start_pos ; p.inc(&len))
+    for (p.set((char *)str) ; ; )
     {
         /* check for a match */
         int matchlen = match(entirestr, entirelen, p.getptr(), len,
@@ -4056,6 +4058,13 @@ int CRegexSearcher::search(const char *entirestr, const char *str, size_t len,
                 }
             }
         }
+
+        /* stop if we've reached the end of the string */
+        if (p.getptr() == max_start_pos)
+            break;
+
+        /* advance by one character and try again */
+        p.inc(&len);
     }
 
     /* if we found a previous match, return it */

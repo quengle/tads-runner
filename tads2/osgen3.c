@@ -2926,7 +2926,7 @@ static void oss_lay_out_window(osgen_win_t *win)
          *   mode: shrink the window one line from the top, to make room for
          *   the scrollback-mode status line.  
          */
-        if (win == &S_sbmode_win->base)
+        if (S_sbmode_win != 0 && win == &S_sbmode_win->base)
         {
             /* it's the scrollback window - take out the mode line */
             win->winy += 1;
@@ -4497,7 +4497,7 @@ int os_gets_timeout(unsigned char *buf, size_t bufl,
                  *   know the result will fit, because we always limit the
                  *   editing process to the caller's buffer size.  
                  */
-                strcpy((char *)buf, S_gets_buf);
+                snprintf((char *)buf, bufl, "%s", S_gets_buf);
 
                 /* clear the input buffer */
                 S_gets_buf[0] = '\0';

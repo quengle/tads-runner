@@ -369,25 +369,20 @@ public:
         }
         else
         {
-            /* allocate a buffer */
             char *buf = new char[len];
-
-            /* make sure we delete the allocated buffer */
             err_try
             {
-                /* get the state into our buffer */
                 get_state_buf(buf);
-
-                /* create a ByteArray from the state vector */
                 val->set_obj(CVmObjByteArray::create_from_bytes(
                     vmg_ FALSE, buf, len));
             }
-            err_finally
+            err_catch_disc
             {
-                /* done with the buffer */
                 delete [] buf;
+                err_rethrow();
             }
             err_end;
+            delete [] buf;
         }
     }
 
@@ -411,21 +406,19 @@ public:
             if (cnt != len)
                 err_throw(VMERR_BAD_VAL_BIF);
 
-            /* retrieve the bytes and restore the state */
             char *buf = new char[len];
             err_try
             {
-                /* retrieve the bytes */
                 barr->copy_to_buf((unsigned char *)buf, 1, len);
-
-                /* restore the state */
                 put_state_buf(buf);
             }
-            err_finally
+            err_catch_disc
             {
                 delete [] buf;
+                err_rethrow();
             }
             err_end;
+            delete [] buf;
         }
     }
 
@@ -1011,9 +1004,13 @@ public:
     RandStrRange(wchar_t c1, wchar_t c2)
     {
         if (c2 > c1)
-            this->c1 = c1, this->c2 = c2;
+		{
+			this->c1 = c1; this->c2 = c2;
+		}
         else
-            this->c1 = c2, this->c2 = c1;
+		{
+			this->c1 = c2; this->c2 = c1;
+		}
     }
 
     virtual int maxlen() { return 1; }
@@ -1185,13 +1182,14 @@ public:
          *   the list.  Otherwise, generate a character according to our
          *   character class code.  
          */
-        wchar_t outc;
+        wchar_t outc = L'\0';
         if (listChars != 0)
         {
             /* pick a random index in our range */
             wchar_t n = (wchar_t)rand_range(rng_next(vmg0_), listChars);
 
             /* find the range containing this character */
+            int picked = FALSE;
             for (RandStrNode *chi = firstChild ; chi != 0 ;
                  chi = chi->nextSibling)
             {
@@ -1202,12 +1200,20 @@ public:
                 if (n <= r->c2 - r->c1)
                 {
                     outc = r->c1 + n;
+                    picked = TRUE;
                     break;
                 }
 
                 /* deduct the size of this range from the index */
                 n -= (r->c2 - r->c1 + 1);
             }
+
+            /*
+             *   if we didn't pick a character, something's wrong - return
+             *   without generating anything
+             */
+            if (!picked)
+                return;
         }
         else if (isLit)
         {
@@ -1690,24 +1696,20 @@ void CVmBifTADS::rand(VMG_ uint argc)
         tpl += VMB_LEN;
 
 #if 1
-        /* parse it */
         RandStrParser *rsp = new RandStrParser(tpl, tplbytes);
-
+        vm_val_t ret;
         err_try
         {
-            /* generate the string */
-            vm_val_t ret;
             rsp->exec(vmg_ &ret);
-
-            /* return it */
-            retval(vmg_ &ret);
         }
-        err_finally
+        err_catch_disc
         {
-            /* delete our parser on the way out */
             delete rsp;
+            err_rethrow();
         }
         err_end;
+        delete rsp;
+        retval(vmg_ &ret);
         
 #else
         /* figure its character length */
@@ -2181,7 +2183,7 @@ void CVmBifTADS::toIntOrNum(VMG_ uint argc, int int_only)
         /* the value for "nil" is 0 */
         retval_int(vmg_ 0);
     }
-    else if (len2 == 4 && memcmp(p2, "true", 3) == 0)
+    else if (len2 == 4 && memcmp(p2, "true", 4) == 0)
     {
         /* the value for "true" is 1 */
         retval_int(vmg_ 1);
@@ -2509,6 +2511,8 @@ void CVmBifTADS::re_match(VMG_ uint argc)
     else
     {
         /* match the pattern to the regular expression string */
+        if (pat_str == 0)
+            err_throw(VMERR_STRING_VAL_REQD);
         match_len = G_bif_tads_globals->rex_searcher->
                     compile_and_match(pat_str + VMB_LEN, vmb_get_len(pat_str),
                                       str + VMB_LEN, p.getptr(), len);
@@ -2619,6 +2623,8 @@ template<int dir> inline void CVmBifTADS::re_search_common(VMG_ uint argc)
     else
     {
         /* try finding the regular expression string pattern */
+        if (pat_str == 0)
+            err_throw(VMERR_STRING_VAL_REQD);
         match_idx =
             (dir > 0
              ? G_bif_tads_globals->rex_searcher->compile_and_search(
@@ -3424,7 +3430,8 @@ struct bpptr
         if (len != 0)
         {
             char ch = *p;
-            ++p, --len;
+			++p;
+			--len;
             return ch;
         }
         else
@@ -3450,7 +3457,10 @@ struct bpptr
     void inc()
     {
         if (len != 0)
-            ++p, --len;
+		{
+			++p;
+			--len;
+		}
     }
 
     /* get the next wide character */
@@ -3778,8 +3788,10 @@ struct bpwriter
     {
         /* if they're trying to pawn off an empty string on us, use "0" */
         if (p == 0 || len == 0)
-            p = "0", len = 1;
-
+		{
+			p = "0";
+			len = 1;
+		}
         /* note if the value is all zeros */
         int zero = TRUE;
         const char *p2 = p;
@@ -3840,7 +3852,9 @@ struct bpwriter
 
         /* if there's a '-' sign, write it */
         if (*p == '-')
-            putch(*p++), --len;
+		{
+			putch(*p++); --len;
+		}
 
         /* add the type prefix */
         if (opts.pound && type_prefix != 0 && !zero)
@@ -3916,7 +3930,7 @@ struct bpwriter
              *   Roman numeral value from the remaining number balance until
              *   we reach zero
              */
-            for (int ri = 0 ; i != 0 && ri < countof(r) ; )
+            for (size_t ri = 0 ; i != 0 && ri < countof(r) ; )
             {
                 /* if this one fits, append this Roman numeral */
                 if (r[ri].val <= i)

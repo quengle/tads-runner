@@ -74,11 +74,11 @@ extern "C" {
 
 #ifdef __ppc__
 #define _M_PPC
-#elif defined __x86_64__
+#elif defined (__x86_64__)
 #define _M_IX86_64
-#elif defined __aarch64__
+#elif defined (__aarch64__)
 #define _M_AARCH64
-#elif !defined _M_IX86
+#elif !defined (_M_IX86)
 #define _M_IX86
 #endif
 
@@ -116,7 +116,7 @@ extern "C" {
 #endif
 
 /*
- *   ARM 64-bit
+ *   Little-endian processors - 32-bit and 64-bit
  */
 #ifdef _M_AARCH64
 #include "h_le_c11.h"
@@ -141,10 +141,19 @@ extern "C" {
  *   system-specific definitions.  
  */
 
-#ifdef GLK
-#include "osglk.h"
+/* COCO port */
+#ifdef COCO
+#include "oscoco.h"
+#else
+    
+#ifdef GARGOYLE
+#include "osgarglk.h"
 #else
 
+#ifdef SPATTERLIGHT
+#include "osspatter.h"
+#else
+    
 #ifdef _WIN32
 # include "oswin.h"
 #endif
@@ -208,8 +217,9 @@ extern "C" {
 #include "osfrobtads.h"
 #endif
 
-#endif /* GLK */
-
+#endif /* SPATTERLIGHT */
+#endif /* GARGOYLE */
+#endif /* COCO */
 /* **************** add other systems here **************** */
 
 
@@ -243,6 +253,5 @@ extern "C" {
 #ifndef OS_SYSTEM_LDESC
 # define OS_SYSTEM_LDESC  OS_SYSTEM_NAME
 #endif
-
 #endif /* OS_INCLUDED */
 

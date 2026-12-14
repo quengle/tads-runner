@@ -139,8 +139,8 @@ void os_defext(char *fn, const char *ext)
     }
 
     /* we didn't find an extension - add the dot and the extension */
-    strcat(fn, ".");
-    strcat(fn, ext);
+    strncat(fn, ".", OSFNMAX - strlen(fn) - 1);
+    strncat(fn, ext, OSFNMAX - strlen(fn) - 1);
 }
 #endif
 
@@ -152,8 +152,8 @@ void os_addext(char *fn, const char *ext)
 {
     if (strlen(fn) + 1 + strlen(ext) + 1 < OSFNMAX)
     {
-        strcat(fn, ".");
-        strcat(fn, ext);
+        strncat(fn, ".", OSFNMAX - strlen(fn) - 1);
+        strncat(fn, ext, OSFNMAX - strlen(fn) - 1);
     }
 }
 #endif
@@ -906,7 +906,7 @@ int os_get_rel_path(char *result, size_t result_len,
 
     /* if the result is empty, return "." to represent the current dir */
     if (result[0] == '\0')
-        strcpy(rp, ".");
+        strncpy(rp, ".", 2);
 
     /* success */
     return TRUE;
@@ -985,6 +985,8 @@ int os_locate(const char *fname, int flen, const char *arg0,
     /* Check the current directory */
     if (osfacc(fname) == 0)
     {
+        if ((size_t)flen >= bufsiz)
+            return(0);
         memcpy(buf, fname, flen);
         buf[flen] = 0;
         return(1);
@@ -1003,6 +1005,9 @@ int os_locate(const char *fname, int flen, const char *arg0,
         {
             size_t  len = (size_t)(p - arg0);
             
+            /* don't overrun the buffer with a long program path */
+            if (len + flen >= bufsiz)
+                return(0);
             memcpy(buf, arg0, len);
             memcpy(buf+len, fname, flen);
             buf[len+flen] = 0;
@@ -1033,7 +1038,7 @@ int os_locate(const char *fname, int flen, const char *arg0,
 # define fname_memcmp memcmp
 #endif
 
-#if defined(GLK) && !defined(fname_memcmp)
+#if (defined(GARGOYLE) || defined(SPATTERLIGHT)) && !defined(fname_memcmp)
 #  define fname_memcmp memcmp
 #endif
 
@@ -1591,8 +1596,8 @@ int os_gen_temp_filename(char *buf, size_t buflen)
      *   quality RNG, so the chances of collisions with other filenames
      *   should be effectively zero. 
      */
-    sprintf(fname, "TADS-%08lx-%08lx-%08lx-%08lx.tmp",
-            isaac_rand(), isaac_rand(), isaac_rand(), isaac_rand());
+    snprintf(fname, sizeof(fname), "TADS-%08lx-%08lx-%08lx-%08lx.tmp",
+             isaac_rand(), isaac_rand(), isaac_rand(), isaac_rand());
 
     /* build the full path */
     os_build_full_path(buf, buflen, tmpdir, fname);
@@ -1669,7 +1674,7 @@ void os_get_tmp_path(char *buf)
             size_t  len;
 
             /* use this value */
-            strcpy(buf, val);
+            snprintf(buf, OSFNMAX, "%s", val);
 
             /* add a backslash if necessary */
             if ((len = strlen(buf)) != 0
@@ -2162,13 +2167,13 @@ void *os_find_first_file(const char *dir, const char *pattern, char *outbuf,
      *   segments, using "*" as the default wildcard pattern if no
      *   explicit pattern was provided 
      */
-    strcpy(realpat, dir);
+    snprintf(realpat, OSFNMAX, "%s", dir);
     if ((l = strlen(realpat)) != 0 && realpat[l - 1] != '\\')
         realpat[l++] = '\\';
     if (pattern == 0)
-        strcpy(realpat + l, "*.*");
+        strncpy(realpat + l, "*.*", OSFNMAX - l);
     else
-        strcpy(realpat + l, pattern);
+        snprintf(realpat + l, OSFNMAX - l, "%s", pattern);
 
     /* find the last separator in the original path */
     for (p = realpat, lastsep = 0 ; *p != '\0' ; ++p)
@@ -2178,9 +2183,9 @@ void *os_find_first_file(const char *dir, const char *pattern, char *outbuf,
             lastsep = p;
     }
 
-    /* 
+    /*
      *   if we found a separator, the path prefix is everything up to and
-     *   including the separator; otherwise, there's no path prefix 
+     *   including the separator; otherwise, there's no path prefix
      */
     if (lastsep != 0)
     {
@@ -2530,13 +2535,13 @@ void *os_find_first_file(const char *dir, const char *pattern, char *outbuf,
      *   segments, using "*" as the default wildcard pattern if no
      *   explicit pattern was provided 
      */
-    strcpy(realpat, dir);
+    snprintf(realpat, OSFNMAX, "%s", dir);
     if ((l = strlen(realpat)) != 0 && realpat[l - 1] != '\\')
         realpat[l++] = '\\';
     if (pattern == 0)
-        strcpy(realpat + l, "*");
+        strncpy(realpat + l, "*", OSFNMAX - l);
     else
-        strcpy(realpat + l, pattern);
+        snprintf(realpat + l, OSFNMAX - l, "%s", pattern);
 
     /* find the last separator in the original path */
     for (p = realpat, lastsep = 0 ; *p != '\0' ; ++p)
@@ -3031,13 +3036,13 @@ void *os_find_first_file(const char *dir, const char *pattern, char *outbuf,
      *   segments, using "*" as the default wildcard pattern if no
      *   explicit pattern was provided 
      */
-    strcpy(realpat, dir);
+    snprintf(realpat, OSFNMAX, "%s", dir);
     if ((l = strlen(realpat)) != 0 && realpat[l - 1] != '\\')
         realpat[l++] = '\\';
     if (pattern == 0)
-        strcpy(realpat + l, "*");
+        strncpy(realpat + l, "*", OSFNMAX - l);
     else
-        strcpy(realpat + l, pattern);
+        snprintf(realpat + l, OSFNMAX - l, "%s", pattern);
 
     /* find the last separator in the original path */
     for (p = realpat, lastsep = 0 ; *p != '\0' ; ++p)

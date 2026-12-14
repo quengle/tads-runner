@@ -315,11 +315,7 @@ void CTPNVarIn::gen_iter_init(CTcPrsNode *coll_expr, int iter_local_id,
     CTcPrsNode *create_iter = G_cg->get_metaclass_prop("collection", 0);
 
     /* if we didn't find the property, it's an error */
-#if 0 /* GLK: Modified from upstream. */
-    if (create_iter != VM_INVALID_PROP)
-#else
     if (create_iter != 0)
-#endif
     {
         /* 
          *   generate a call to the createIterator() property on the
@@ -1510,12 +1506,13 @@ void CTPNStmTry::gen_jsr_finally()
         G_cg->note_push();
         G_cg->note_pop();
 
-        /* 
+        /*
          *   whatever follows the LJSR is logically at the end of the
-         *   'finally' block 
+         *   'finally' block
          */
-        add_debug_line_rec(finally_stm_->get_end_desc(),
-                           finally_stm_->get_end_linenum());
+        if (finally_stm_ != 0)
+            add_debug_line_rec(finally_stm_->get_end_desc(),
+                               finally_stm_->get_end_linenum());
     }
 }
 

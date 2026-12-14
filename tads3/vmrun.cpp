@@ -835,6 +835,7 @@ public:
             target_ptr = G_const_pool->get_ptr(self.val.ofs);
 
             /* evaluate the constant list property */
+            val.set_nil();
             found = f_const_get_prop(
                 vmg_ &val, &self, target_ptr, target_prop,
                 &defining_obj, &argc);
@@ -1100,7 +1101,7 @@ static inline void int_neg(VMG_ vm_val_t *aval)
 # define true_for_cond(v) \
     ((v)->typ == VM_TRUE \
      || (v)->typ == VM_ENUM \
-     || ((v)->typ == VM_INT && !(v)->val.intval == 0))
+     || ((v)->typ == VM_INT && !((v)->val.intval == 0)))
 # define is_valid_for_jst(v) \
     ((v)->typ == VM_NIL || (v)->typ == VM_INT)
 #else
@@ -1110,7 +1111,7 @@ static inline void int_neg(VMG_ vm_val_t *aval)
 # define true_for_cond(v) \
     ((v)->typ == VM_TRUE \
      || (v)->typ == VM_ENUM \
-     || ((v)->is_numeric(vmg0_) && !(v)->num_is_zero(vmg0_)))
+     || ((v)->is_numeric(vmg0_) && !((v)->num_is_zero(vmg0_))))
 # define is_valid_for_jst(v) \
     ((v)->typ == VM_NIL || (v)->is_numeric(vmg0_))
 #endif
@@ -3960,7 +3961,7 @@ void CVmRun::validate_bifptr(VMG0_)
     {
         /* invalid entry - throw an error */
         char buf[20];
-        sprintf(buf, "#%d", bifp->val.bifptr.set_idx);
+        snprintf(buf, sizeof(buf), "#%d", bifp->val.bifptr.set_idx);
         err_throw_a(VMERR_UNAVAIL_INTRINSIC, 2,
                     ERR_TYPE_INT, bifp->val.bifptr.func_idx,
                     ERR_TYPE_CHAR, buf);
@@ -4367,14 +4368,13 @@ const uchar *CVmRun::call_func_ptr_fr(VMG_ const vm_val_t *funcptr, uint argc,
                                       uint caller_ofs)
 {
     vm_val_t invoker;
-    CVmObject *io;
-    
+
     /* check what we have */
     switch (funcptr->typ)
     {
     case VM_OBJ:
         /* it's an object - check to see if it's invokable */
-        if ((io = vm_objp(vmg_ funcptr->val.obj))->get_invoker(vmg_ &invoker))
+        if (vm_objp(vmg_ funcptr->val.obj)->get_invoker(vmg_ &invoker))
         {
             /* get the invocation address, according to the invoker type */
             const void *invoke_addr;
@@ -5227,7 +5227,7 @@ inline int CVmRun::get_prop_no_eval(VMG_ const vm_val_t **target_obj,
                                     const vm_val_t **self,
                                     vm_val_t *new_self)
 {
-    int found;
+    int found = -1;
     const char *target_ptr;
     
     /* 
@@ -6184,7 +6184,10 @@ void CVmRun::prof_enum_cb(void *ctx0, CVmHashEntry *entry0)
          *   using the object number 
          */
         if (p != 0)
-            strcpy(namebuf, p);
+        {
+            strncpy(namebuf, p, sizeof(namebuf) - 1);
+            namebuf[sizeof(namebuf) - 1] = '\0';
+        }
         else
             sprintf(namebuf, "obj#%lx", (long)entry->rec_.obj);
 
@@ -6195,7 +6198,10 @@ void CVmRun::prof_enum_cb(void *ctx0, CVmHashEntry *entry0)
         /* look up the property name */
         p = ctx->dbg->propid_to_sym(entry->rec_.prop);
         if (p != 0)
-            strcpy(dst, p);
+        {
+            strncpy(dst, p, sizeof(namebuf) - (dst - namebuf) - 1);
+            namebuf[sizeof(namebuf) - 1] = '\0';
+        }
         else
             sprintf(dst, "prop#%x", (int)entry->rec_.prop);
     }
@@ -6205,14 +6211,18 @@ void CVmRun::prof_enum_cb(void *ctx0, CVmHashEntry *entry0)
         char buf[256];
         p = ctx->dbg->funchdr_to_sym(vmg_ entry->rec_.func, buf);
         if (p != 0)
-            strcpy(namebuf, p);
+        {
+            strncpy(namebuf, p, sizeof(namebuf) - 1);
+            namebuf[sizeof(namebuf) - 1] = '\0';
+        }
         else
             sprintf(namebuf, "func#%lx", (long)entry->rec_.func);
     }
     else
     {
         /* it must be system code */
-        strcpy(namebuf, "<System>");
+        strncpy(namebuf, "<System>", sizeof(namebuf) - 1);
+        namebuf[sizeof(namebuf) - 1] = '\0';
     }
 
     /* invoke the callback with the data */
