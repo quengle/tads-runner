@@ -33,7 +33,7 @@
 
 #include "os.h"
 #include "glk.h"
-#ifdef SPATTERLIGHT
+#ifdef SPATTERLIGHT_GLK
 #include "glkimp.h"
 #endif
 #include "oshtml.h"
@@ -121,7 +121,7 @@ int os_get_sysinfo(int code, void *param, long *result)
         case SYSINFO_PNG_TRANS:
         case SYSINFO_PNG_ALPHA:
         case SYSINFO_PREF_IMAGES:
-#ifdef SPATTERLIGHT
+#ifdef SPATTERLIGHT_GLK
         case SYSINFO_MNG:
         case SYSINFO_MNG_TRANS:
         case SYSINFO_MNG_ALPHA:
@@ -242,7 +242,7 @@ static int os_get_sysinfo_text(int code, long *result)
  */
 static void measure_colors(void)
 {
-#ifdef SPATTERLIGHT
+#ifdef SPATTERLIGHT_GLK
     mainfg = zcolor_ThemeBufferText;
     mainbg = zcolor_ThemeBufferBack;
     statusfg = zcolor_ThemeGridText;
@@ -271,7 +271,7 @@ static void measure_colors(void)
 
     if (grid != statuswin)
         glk_window_close(grid, 0);
-#endif /* SPATTERLIGHT */
+#endif /* SPATTERLIGHT_GLK */
 }
 
 int os_init(int *argc, char *argv[], const char *prompt,
@@ -511,7 +511,7 @@ void os_end_html(void)
  *   Pixels and colours beyond the Glk API (oshtml.h)
  */
 #ifdef OSGLK_PIXELS
-#ifdef SPATTERLIGHT
+#ifdef SPATTERLIGHT_GLK
 glui32 osglk_px_width(winid_t win)
 {
     int w = win->bbox.x1 - win->bbox.x0;
@@ -644,7 +644,7 @@ glui32 osglk_px_grid_line(void)
 {
     return (glui32)ceil(osglk_px_cellh());
 }
-#endif /* SPATTERLIGHT */
+#endif /* SPATTERLIGHT_GLK */
 
 /*
  *   the lines of a text buffer's text, wrapped as it shows them (Gargoyle
@@ -655,11 +655,15 @@ int osglk_px_lines(winid_t win)
     return glk_window_get_type(win) == wintype_TextBuffer
         ? garglk_tads_os_banner_size(win) : 0;
 }
+#else
+int osglk_px_text_height(winid_t win) { (void)win; return 0; }
+glui32 osglk_px_grid_width(int chars) { (void)chars; return 0; }
+glui32 osglk_px_grid_line(void) { return 0; }
 #endif /* OSGLK_PIXELS */
 
 void osglk_set_window_bg(winid_t win, glui32 color)
 {
-#ifdef SPATTERLIGHT
+#ifdef SPATTERLIGHT_GLK
     win_setbgnd(win->peer, color);
 #else
     if (glk_window_get_type(win) == wintype_Graphics)
@@ -671,18 +675,18 @@ void osglk_set_window_bg(winid_t win, glui32 color)
         garglk_set_zcolors_stream(glk_window_get_stream(win),
                                   zcolor_Current, color);
 #endif /* GARGLK */
-#endif /* SPATTERLIGHT */
+#endif /* SPATTERLIGHT_GLK */
 }
 
 void osglk_set_text_height(winid_t win, int pixels)
 {
-#ifdef SPATTERLIGHT
+#ifdef SPATTERLIGHT_GLK
     spatterlight_window_set_text_height(win, pixels > 0 ? (glui32)pixels : 0);
     osglk_api_banner_resized();
 #else
     (void)win;
     (void)pixels;
-#endif /* SPATTERLIGHT */
+#endif /* SPATTERLIGHT_GLK */
 }
 
 /* the main window's background, which the side pictures' match */
@@ -700,7 +704,7 @@ void osglk_zcolors(glui32 fg, glui32 bg)
 
 void osglk_zcolors_stream(strid_t str, glui32 fg, glui32 bg)
 {
-#ifndef SPATTERLIGHT
+#ifndef SPATTERLIGHT_GLK
     /*
      *   Gargoyle's colours are the last ones set in any window: a
      *   background is every window's paper, and a text colour that of all
@@ -760,7 +764,7 @@ void os_set_text_color(os_color_t fg, os_color_t bg)
 
 void osglk_set_body_text(os_color_t fg)
 {
-#ifdef SPATTERLIGHT
+#ifdef SPATTERLIGHT_GLK
     int s;
 
     if (fg == body_text || !mainwin)
@@ -777,7 +781,7 @@ void osglk_set_body_text(os_color_t fg)
     win_refresh(mainwin->peer, 0, 0);
 #else
     (void)fg;
-#endif /* SPATTERLIGHT */
+#endif /* SPATTERLIGHT_GLK */
 }
 
 os_color_t osglk_body_color(os_color_t fg)
@@ -886,7 +890,7 @@ void os_set_screen_color(os_color_t color)
 
 void os_set_title(const char *title)
 {
-#if defined(GARGLK) || defined(SPATTERLIGHT)
+#if defined(GARGLK) || defined(SPATTERLIGHT_GLK)
     garglk_set_story_title(title);
 #endif
 }
@@ -894,7 +898,7 @@ void os_set_title(const char *title)
 /* Blank lines in Spatterlight and [more] elsewhere, then wait for a key */
 void os_more_prompt()
 {
-#ifdef SPATTERLIGHT
+#ifdef SPATTERLIGHT_GLK
     oshtml_put_plain("\n\n\n", 3);
 #else
     oshtml_put_plain("\n[more]\n", 8);
@@ -1193,12 +1197,16 @@ void osglk_sleep_ms(unsigned long ms)
 }
 #endif
 
+/* quengle: the game's state to /autosave/ before each line of input (t23run.cpp) */
+extern void quengle_autosave(void);
+
 /* A click on a link can supply the line (line_link) */
 unsigned char *os_gets(unsigned char *buf, size_t buflen)
 {
     event_t event;
     int linked = 0;
 
+    quengle_autosave();
     oshtml_input();
     request_links();
     os_get_buffer(buf, buflen, 0);
@@ -1252,6 +1260,10 @@ int os_gets_timeout(unsigned char *buf, size_t bufl,
     int initlen = 0;
     int linked = 0;
     event_t event;
+
+    /* quengle: a fresh line, not one resumed after a timeout */
+    if (!timebuf)
+        quengle_autosave();
 
     /* restore saved buffer contents */
     if (timebuf)

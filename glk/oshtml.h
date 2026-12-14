@@ -132,7 +132,7 @@ void osglk_draw_side_picture(winid_t win, const oshtml_image *img,
  *   keep to characters.
  */
 /* Gargoyle's window origins and cell sizes are in its overlay module */
-#if defined(SPATTERLIGHT) \
+#if defined(SPATTERLIGHT_GLK) \
     || (defined(GLK_MODULE_GARGLKWINSIZE) && defined(GLK_MODULE_GARGLKOVERLAY))
 #define OSGLK_PIXELS
 
@@ -152,13 +152,15 @@ double osglk_px_cellh(void);
 /* the lines a text buffer's text takes, a line of pictures counting one */
 int osglk_px_lines(winid_t win);
 
+#endif
+
+/* quengle: these three without pixels too (0: can't tell), as the plain-glk path calls them */
 /* the pixels its text takes, or 0 if we can't tell */
 int osglk_px_text_height(winid_t win);
 
 /* a text grid as wide as this many characters, and as tall as a line */
 glui32 osglk_px_grid_width(int chars);
 glui32 osglk_px_grid_line(void);
-#endif
 
 /* a window's background, zcolor_Default for the theme's */
 void osglk_set_window_bg(winid_t win, glui32 color);

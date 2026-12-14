@@ -41,9 +41,9 @@
 #include "osglkban.h"
 
 #include <math.h>
-#ifdef SPATTERLIGHT
+#ifdef SPATTERLIGHT_GLK
 #include "glkimp.h"                 /* a window's peer, for its width */
-#endif /* SPATTERLIGHT */
+#endif /* SPATTERLIGHT_GLK */
 
 /* ------------------------------------------------------------------------ */
 /*
@@ -82,6 +82,9 @@ typedef struct tagban_s
     int lines;
     int col, maxcol;
     int nl;
+    /* quengle: outside the pixel guard, the plain-glk path sets them too */
+    int px_asked;
+    int fit_px;                 /* the text height it was last fitted to */
 #ifdef OSGLK_PIXELS
     picture_fit pictures;           /* and what its pictures add */
 
@@ -90,11 +93,9 @@ typedef struct tagban_s
      *   its pictures, if it has no text: the pixels it asked for, what it
      *   shrank to, its widest picture and whether it has text
      */
-    int px_asked;
     glui32 px_shrunk;
     glui32 px_widest;
     int px_text;
-    int fit_px;                 /* the text height it was last fitted to */
 
     /*
      *   A banner across in pixels with only pictures in it grows to them,
@@ -207,10 +208,10 @@ static int tag_width(void *ctx)
     }
 
     glk_window_get_size(tb->win, &wid, NULL);
-#ifdef SPATTERLIGHT
+#ifdef SPATTERLIGHT_GLK
     if (tb->type == wintype_TextBuffer)
         wid = (glui32)win_cols(tb->win->peer);
-#endif /* SPATTERLIGHT */
+#endif /* SPATTERLIGHT_GLK */
     return (int)wid - 2 * tag_margin(tb);
 }
 
@@ -935,7 +936,7 @@ static void tag_table_text(tagban_t *tb, int estimate)
     tag_text_pixels(tb, estimate, &tb->tbl_text);
 }
 
-#ifndef SPATTERLIGHT
+#ifndef SPATTERLIGHT_GLK
 /*
  *   A banner across with only pictures is at least as tall as they are:
  *   the game sized it to them as HTML TADS packs them, closer than
@@ -951,7 +952,7 @@ static void tag_fit_pictures(tagban_t *tb)
     tb->px_grown = h > asked ? h : 0;
     tag_resize(tb, h > asked ? h : asked);
 }
-#endif /* SPATTERLIGHT */
+#endif /* SPATTERLIGHT_GLK */
 
 /*
  *   a text window's height in pixels: a text buffer gives its size in
@@ -1383,10 +1384,10 @@ int osglk_tag_banner_done(void *ctx)
     if (tb->fit)
         tag_resize(tb, tag_fitted(tb));
 #ifdef OSGLK_PIXELS
-#ifndef SPATTERLIGHT
+#ifndef SPATTERLIGHT_GLK
     if (!tb->measure)
         tag_fit_pictures(tb);
-#endif /* SPATTERLIGHT */
+#endif /* SPATTERLIGHT_GLK */
     if (tb->type == wintype_TextBuffer && tb->win && !tag_vertical(tb->method))
         tag_fit_height(tb);
     else if (tb->gfx && tag_vertical(tb->method) && !tb->measure)

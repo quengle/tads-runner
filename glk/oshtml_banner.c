@@ -980,6 +980,10 @@ static int build_celltable(parser *p, const glui32 *t, size_t len,
     if (p->ban.align == OS_BANNER_ALIGN_LEFT
         || p->ban.align == OS_BANNER_ALIGN_RIGHT)
         return 0;
+#ifndef OSGLK_PIXELS
+    /* quengle: cells over pictures need pixel sizes */
+    return 0;
+#endif
     memset(ct, 0, sizeof(*ct));
     memset(colw, 0, sizeof(colw));
     memset(rowh, 0, sizeof(rowh));

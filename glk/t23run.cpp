@@ -38,6 +38,10 @@
 
 /* tads 3 headers */
 #include "t3std.h"
+#include "vmglob.h"
+#include "vmerr.h"
+#include "vmfile.h"
+#include "vmsave.h"
 #include "vmmain.h"
 #include "vmvsn.h"
 #include "vmmaincn.h"
@@ -53,6 +57,53 @@ extern "C"
 
 int tads_argc;
 char **tads_argv;
+
+/* ------------------------------------------------------------------------ */
+/*
+ *   quengle: autosave. the game's state goes to this file (the host keeps it, see bocfelDialog in host.js) before
+ *   each line of input, and a continue restores it at startup with -r, which both vms support (adv3/adv.t then
+ *   skip the intro and show where you were)
+ */
+static const char *quengle_autosave_path = "/autosave/tads.sav";
+static int quengle_engine = 0;   /* 2 or 3 once a game is running */
+
+extern "C" {
+#include "voc.h"
+#include "fio.h"
+extern voccxdef *main_voc_ctx;
+}
+
+extern "C" void quengle_autosave(void)
+{
+    if (quengle_engine == 2)
+    {
+        if (main_voc_ctx)
+            fiosav(main_voc_ctx, (char *)quengle_autosave_path, (char *)"/story/game.gam");
+    }
+    else if (quengle_engine == 3)
+    {
+        CVmFile *file = 0;
+        err_try
+        {
+            osfildef *fp = osfoprwtb(quengle_autosave_path, OSFTT3SAV);
+            if (fp != 0)
+            {
+                file = new CVmFile();
+                file->set_file(fp, 0);
+                CVmSaveFile::save(vmg_ file, 0);
+                delete file;
+                file = 0;
+            }
+        }
+        err_catch_disc
+        {
+            /* a failed autosave just leaves the last good one */
+            if (file != 0)
+                delete file;
+        }
+        err_end;
+    }
+}
 
 glkunix_argumentlist_t glkunix_arguments[] =
 {
@@ -316,16 +367,37 @@ void glk_main(void)
     /* presume failure */
     stat = OSEXFAIL;
 
+    /* quengle: continue from the autosave, if there is one: -r before the game file */
+    char *restore_argv[64];
+    if (osfacc(quengle_autosave_path) == 0 && argc > 1 && argc < 60)
+    {
+        int n = 0;
+        restore_argv[n++] = argv[0];
+        /* t3's file safety blocks reading outside the game's folder: let it read (level 1), writes stay in the
+           sandbox (2). our own autosave writes don't go through it */
+        if (engine_ver == VM_GGT_TADS3)
+            restore_argv[n++] = (char *)"-s12";
+        restore_argv[n++] = (char *)"-r";
+        restore_argv[n++] = (char *)quengle_autosave_path;
+        for (int i = 1; i < argc; i++)
+            restore_argv[n++] = argv[i];
+        argc = n;
+        restore_argv[argc] = 0;
+        argv = restore_argv;
+    }
+
     /* see what we have */
     switch(engine_ver)
     {
         case VM_GGT_TADS2:
             /* run the game using the TADS 2 engine */
+            quengle_engine = 2;
             stat = main_t2(argc, argv);
             break;
 
         case VM_GGT_TADS3:
             /* run the game using the TADS 3 engine */
+            quengle_engine = 3;
             stat = main_t3(argc, argv);
             break;
 

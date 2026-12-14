@@ -35,9 +35,9 @@
 #include "osglkban.h"
 
 #include <math.h>
-#ifdef SPATTERLIGHT
+#ifdef SPATTERLIGHT_GLK
 #include "glkimp.h"                 /* a window's peer and bbox, for sizes */
-#endif /* SPATTERLIGHT */
+#endif /* SPATTERLIGHT_GLK */
 
 typedef struct os_banner_s *osbanid_t;
 typedef struct banner_contents_s *contentid_t;
@@ -170,12 +170,12 @@ int picture_fit_add(picture_fit *fit, winid_t win,
 /* the lines a banner fits at, with the app's count of its text lines */
 int picture_fit_lines(const picture_fit *fit, int lines)
 {
-#ifdef SPATTERLIGHT
+#ifdef SPATTERLIGHT_GLK
     lines += fit->extra;
 #else
     /* and the line under the last picture, where the next text would go */
     lines += fit->last;
-#endif /* SPATTERLIGHT */
+#endif /* SPATTERLIGHT_GLK */
     return lines > fit->bottom ? lines : fit->bottom;
 }
 #endif /* OSGLK_PIXELS */
@@ -1295,12 +1295,12 @@ int os_banner_getinfo(void *banner_handle, os_banner_info_t *info)
 
     glk_window_get_size(banner->win, &(banner->cwidth), &(banner->cheight));
 
-#ifdef SPATTERLIGHT
+#ifdef SPATTERLIGHT_GLK
     if (banner->type == wintype_TextBuffer)
     {
         banner->cwidth = win_cols(banner->win->peer);
     }
-#endif /* SPATTERLIGHT */
+#endif /* SPATTERLIGHT_GLK */
     banner_gfx_cells(banner);
 
     info->rows = banner->cheight;
@@ -1326,12 +1326,12 @@ int os_banner_get_charwidth(void *banner_handle)
 
     glk_window_get_size(banner->win, &(banner->cwidth), &(banner->cheight));
 
-#ifdef SPATTERLIGHT
+#ifdef SPATTERLIGHT_GLK
     if (banner->type == wintype_TextBuffer)
     {
         banner->cwidth = win_cols(banner->win->peer);
     }
-#endif /* SPATTERLIGHT */
+#endif /* SPATTERLIGHT_GLK */
     banner_gfx_cells(banner);
     
     return banner->cwidth;
@@ -1572,18 +1572,18 @@ static int html_width(void *ctx)
 int osglk_rule_width(winid_t win, int combo)
 {
     glui32 wid = 0;
-#ifdef SPATTERLIGHT
+#ifdef SPATTERLIGHT_GLK
     glui32 em = 0;
     int pixels = win->bbox.x1 - win->bbox.x0 - 2 * gbuffermarginx;
-#endif /* SPATTERLIGHT */
+#endif /* SPATTERLIGHT_GLK */
 
     glk_window_get_size(win, &wid, NULL);
-#ifdef SPATTERLIGHT
+#ifdef SPATTERLIGHT_GLK
     if (glk_window_get_type(win) == wintype_TextBuffer
         && glk_style_measure(win, osstyles_style(combo), stylehint_Size, &em)
         && em > 0 && pixels / (int)em < (int)wid)
         wid = pixels > 0 ? (glui32)(pixels / (int)em) : 0;
-#endif /* SPATTERLIGHT */
+#endif /* SPATTERLIGHT_GLK */
     return (int)wid;
 }
 

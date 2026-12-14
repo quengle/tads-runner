@@ -48,6 +48,7 @@
 #ifndef _WIN32
 #include <dirent.h>
 #endif
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #ifdef _MSC_VER
@@ -74,7 +75,7 @@
 #include "gi_blorb.h"
 #include "osres.h"
 
-#ifdef SPATTERLIGHT
+#ifdef SPATTERLIGHT_GLK
 #include "glkimp.h"
 #endif
 
@@ -474,6 +475,66 @@ static int locate(const char *name, size_t len, char *path, size_t size,
     return 1;
 }
 
+#ifdef EMGLKEN
+/*
+ *   quengle: remglk-rs can't take a resource by path, so its bytes go over
+ *   (quengle_add_image/quengle_add_sound, see emglken's remglk.patch). once
+ *   per (path, offset): a game shows the same picture many times
+ */
+glui32 quengle_add_image(const unsigned char *buf, glui32 len);
+glui32 quengle_add_sound(const unsigned char *buf, glui32 len);
+
+#define QUENGLE_RESOURCES_MAX 512
+static struct { char path[PATH_MAX]; unsigned long ofs; glui32 usage, id; }
+    quengle_res[QUENGLE_RESOURCES_MAX];
+static int quengle_res_count = 0;
+
+static glui32 quengle_resource(glui32 usage, const char *path,
+                               unsigned long ofs, unsigned long siz)
+{
+    FILE *fp;
+    unsigned char *buf;
+    glui32 id = 0;
+    int i;
+
+    for (i = 0 ; i < quengle_res_count ; ++i)
+        if (quengle_res[i].usage == usage && quengle_res[i].ofs == ofs
+            && strcmp(quengle_res[i].path, path) == 0)
+            return quengle_res[i].id;
+
+    if ((fp = fopen(path, "rb")) == NULL)
+        return 0;
+    /* a loose file is all of it */
+    if (siz == 0)
+    {
+        long end;
+        if (fseek(fp, 0, SEEK_END) != 0 || (end = ftell(fp)) <= 0)
+        {
+            fclose(fp);
+            return 0;
+        }
+        siz = (unsigned long)end;
+    }
+    if (fseek(fp, (long)ofs, SEEK_SET) == 0 && (buf = malloc(siz)) != NULL)
+    {
+        if (fread(buf, 1, siz, fp) == siz)
+            id = usage == giblorb_ID_Snd ? quengle_add_sound(buf, (glui32)siz)
+                                         : quengle_add_image(buf, (glui32)siz);
+        free(buf);
+    }
+    fclose(fp);
+
+    if (id && quengle_res_count < QUENGLE_RESOURCES_MAX)
+    {
+        strcpy(quengle_res[quengle_res_count].path, path);
+        quengle_res[quengle_res_count].ofs = ofs;
+        quengle_res[quengle_res_count].usage = usage;
+        quengle_res[quengle_res_count++].id = id;
+    }
+    return id;
+}
+#endif
+
 glui32 osres_find(const char *name, size_t len, glui32 usage)
 {
     char path[PATH_MAX];
@@ -483,7 +544,7 @@ glui32 osres_find(const char *name, size_t len, glui32 usage)
         return 0;
     if (ofs > 0x7fffffffUL || siz > 0x7fffffffUL)
         return 0;
-#ifdef SPATTERLIGHT
+#ifdef SPATTERLIGHT_GLK
     return gli_add_resource_from_path(usage, path, (glui32)ofs, (glui32)siz);
 #elif defined(GLK_MODULE_GARGLK_FILE_RESOURCES)
     {
@@ -509,6 +570,8 @@ glui32 osres_find(const char *name, size_t len, glui32 usage)
         return garglk_add_resource_from_file(usage, slash ? slash + 1 : path,
                                              (glui32)ofs, (glui32)siz);
     }
+#elif defined(EMGLKEN)
+    return quengle_resource(usage, path, ofs, siz);
 #else
     (void)usage;
     return 0;

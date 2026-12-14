@@ -261,7 +261,12 @@ extern int frobVmUndoMaxRecords;
 #endif
 
 /* File handle structure for osfxxx functions. */
+/* emglken has no stdio files: the osf* functions are glk streams (osemglken.c) */
+#ifdef EMGLKEN
+#include "osemglken.h"
+#else
 typedef FILE osfildef;
+#endif
 
 /* Directory handle for searches via os_open_dir() et al. */
 typedef DIR* osdirhdl_t;
@@ -349,10 +354,14 @@ struct os_file_time_t {
 #define osrealloc realloc
 
 /* Open text file for reading. */
+#ifndef EMGLKEN
 #define osfoprt(fname,typ) (fopen((fname),"r"))
+#endif
 
 /* Open text file for writing. */
+#ifndef EMGLKEN
 #define osfopwt(fname,typ) (fopen((fname),"w"))
+#endif
 
 /* Open text file for reading and writing, keeping the file's existing
  * contents if the file already exists or creating a new file if no
@@ -363,17 +372,23 @@ osfoprwt( const char* fname, os_filetype_t typ );
 /* Open text file for reading/writing.  If the file already exists,
  * truncate the existing contents.  Create a new file if it doesn't
  * already exist. */
+#ifndef EMGLKEN
 #define osfoprwtt(fname,typ) (fopen((fname),"w+"))
+#endif
 
 /* Open binary file for writing. */
+#ifndef EMGLKEN
 #define osfopwb(fname,typ) (fopen((fname),"wb"))
+#endif
 
 /* Open source file for reading - use the appropriate text or binary
  * mode. */
 #define osfoprs osfoprt
 
 /* Open binary file for reading. */
+#ifndef EMGLKEN
 #define osfoprb(fname,typ) (fopen((fname),"rb"))
+#endif
 
 /* Open binary file for reading/writing.  If the file already exists,
  * keep the existing contents.  Create a new file if it doesn't already
@@ -384,47 +399,73 @@ osfoprwb( const char* fname, os_filetype_t typ );
 /* Open binary file for reading/writing.  If the file already exists,
  * truncate the existing contents.  Create a new file if it doesn't
  * already exist. */
+#ifndef EMGLKEN
 #define osfoprwtb(fname,typ) (fopen((fname),"w+b"))
+#endif
 
 /* Get a line of text from a text file. */
+#ifndef EMGLKEN
 #define osfgets fgets
+#endif
 
 /* Write a line of text to a text file. */
+#ifndef EMGLKEN
 #define osfputs fputs
+#endif
 
 /* Write bytes to file. */
+#ifndef EMGLKEN
 #define osfwb(fp,buf,bufl) (fwrite((buf),(bufl),1,(fp))!=1)
+#endif
 
 /* Flush buffered writes to a file. */
+#ifndef EMGLKEN
 #define osfflush fflush
+#endif
 
 /* Read bytes from file. */
+#ifndef EMGLKEN
 #define osfrb(fp,buf,bufl) (fread((buf),(bufl),1,(fp))!=1)
+#endif
 
 /* Read bytes from file and return the number of bytes read. */
+#ifndef EMGLKEN
 #define osfrbc(fp,buf,bufl) (fread((buf),1,(bufl),(fp)))
+#endif
 
 /* Get the current seek location in the file. */
+#ifndef EMGLKEN
 #define osfpos ftell
+#endif
 
 /* Seek to a location in the file. */
+#ifndef EMGLKEN
 #define osfseek fseek
+#endif
 
 /* Close a file. */
+#ifndef EMGLKEN
 #define osfcls fclose
+#endif
 
 /* Delete a file. */
+#ifndef EMGLKEN
 #define osfdel remove
+#endif
 
 /* Access a file - determine if the file exists.
  *
  * We map this to the access() function.  It should be available in
  * virtually every system out there, as it appears in many standards
  * (SVID, AT&T, POSIX, X/OPEN, BSD 4.3, DOS, MS Windows, maybe more). */
+#ifndef EMGLKEN
 #define osfacc(fname) (access((fname), F_OK))
+#endif
 
 /* Rename a file. */
+#ifndef EMGLKEN
 #define os_rename_file(from, to) (rename(from, to) == 0)
+#endif
 
 /* Get a file's stat() type. */
 struct os_file_stat_t;
@@ -432,7 +473,9 @@ int os_file_stat( const char* fname, int follow_links,
                   struct os_file_stat_t* s );
 
 /* Get a character from a file. */
+#ifndef EMGLKEN
 #define osfgetc fgetc
+#endif
 
 /* Set busy cursor.
  *
