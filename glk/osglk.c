@@ -28,6 +28,9 @@
  * only what this port does.
  */
 
+#ifdef EMGLKEN
+#include <emscripten.h>
+#endif
 #include <assert.h>
 #include <math.h>
 
@@ -1000,6 +1003,9 @@ void os_more_prompt()
 {
 #ifdef SPATTERLIGHT_GLK
     oshtml_put_plain("\n\n\n", 3);
+#elif defined(EMGLKEN)
+    /* quengle: the page shows its own MORE badge for the key wait; no text */
+    EM_ASM({ if (Dialog.quengle_more) Dialog.quengle_more(); });
 #else
     oshtml_put_plain("\n[more]\n", 8);
 #endif
