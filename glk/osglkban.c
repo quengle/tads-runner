@@ -974,7 +974,6 @@ void *os_banner_create(void *parent, int where, void *other, int wintype,
     glui32 gwinsize = siz;
     glui32 gwintype = 0;
     glui32 gstatus = (style & OS_BANNER_STYLE_TAB_ALIGN);
-    fprintf(stderr, "QDBG create where %d type %d align %d siz %d units %d style %lx\n", where, wintype, align, siz, siz_units, style);
     glui32 gscroll = (style & (OS_BANNER_STYLE_VSCROLL |
                                OS_BANNER_STYLE_AUTO_VSCROLL |
                                OS_BANNER_STYLE_MOREMODE));
@@ -1316,7 +1315,6 @@ int os_banner_getinfo(void *banner_handle, os_banner_info_t *info)
      *   a text banner shown as a grid is still text to the VM
      */
     info->os_line_wrap = (gwintype != wintype_TextGrid || banner->repad);
-    fprintf(stderr, "QDBG getinfo %lu type %d rows %d cols %d\n", (unsigned long)banner->id, (int)banner->type, (int)info->rows, (int)info->columns);
 
     return 1;
 }
@@ -1336,7 +1334,6 @@ int os_banner_get_charwidth(void *banner_handle)
     }
 #endif /* SPATTERLIGHT_GLK */
     banner_gfx_cells(banner);
-    fprintf(stderr, "QDBG charwidth %lu -> %d\n", (unsigned long)banner->id, (int)banner->cwidth);
     
     return banner->cwidth;
 }
@@ -1384,7 +1381,6 @@ static void banner_disp(osbanid_t banner, const char *txt, size_t len);
 void os_banner_disp(void *banner_handle, const char *txt, size_t len)
 {
     osbanid_t banner = banner_handle;
-    if (banner) fprintf(stderr, "QDBG os_disp %lu valid %d win %p html %p type %d len %d: %.80s\n", (unsigned long)banner->id, banner->valid, (void*)banner->win, (void*)banner->html, (int)banner->type, (int)len, txt);
     if (!banner || !banner->valid || !banner->win)
         return;
 
@@ -1429,7 +1425,6 @@ static void banner_disp(osbanid_t banner, const char *txt, size_t len)
 {
     contentid_t update;
     int blank = banner->type == wintype_Graphics && banner_blank(txt, len);
-    fprintf(stderr, "QDBG disp %lu type %d blank %d len %d: %.60s\n", (unsigned long)banner->id, (int)banner->type, blank, (int)len, txt);
 
     if (banner->type == wintype_Graphics && !blank)
         banner_to_text(banner);

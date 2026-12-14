@@ -30,6 +30,7 @@
 
 #ifdef EMGLKEN
 #include <emscripten.h>
+#include <strings.h>
 #endif
 #include <assert.h>
 #include <math.h>
@@ -51,6 +52,9 @@
 
 static void redraw_windows(void);
 static void os_status_redraw(void);
+#ifdef EMGLKEN
+static void status_html_add(const char *str, size_t len);
+#endif
 
 /* the status line's text, at its left and its score at its right, kept
    to be drawn again whenever the line is (os_status_redraw) */
@@ -89,7 +93,6 @@ static int os_get_sysinfo_real(int code, void *param, long *result);
 int os_get_sysinfo(int code, void *param, long *result)
 {
     int ok = os_get_sysinfo_real(code, param, result);
-    fprintf(stderr, "QDBG sysinfo %d -> %d %ld\n", code, ok, ok ? *result : -1L);
     return ok;
 }
 static int os_get_sysinfo_real(int code, void *param, long *result)
@@ -385,7 +388,7 @@ void os_print(const char *str, size_t len)
      */
     if (curwin == 1 && str && oshtml_is_html())
     {
-        oshtml_print_main(str, len);
+        status_html_add(str, len);
         return;
     }
 #endif
@@ -420,8 +423,68 @@ void os_print(const char *str, size_t len)
 
 
 
+#ifdef EMGLKEN
+/*
+ *   quengle: an html game's status line is a <BANNER> it writes in status
+ *   mode (tads 2 adv.t: <banner id=StatusLine>). the status text is held
+ *   until the mode ends, and only its banners go to the html parser of the
+ *   main text, which takes them apart: the rest (runstat.c ends the status
+ *   line with a newline) would land after the prompt
+ */
+static char *status_html = NULL;
+static size_t status_html_len = 0, status_html_max = 0;
+
+static void status_html_add(const char *str, size_t len)
+{
+    if (status_html_len + len > status_html_max)
+    {
+        size_t want = (status_html_len + len) * 2 + 256;
+        char *grown = realloc(status_html, want);
+        if (!grown)
+            return;
+        status_html = grown;
+        status_html_max = want;
+    }
+    memcpy(status_html + status_html_len, str, len);
+    status_html_len += len;
+}
+
+/* where <tag ...> or </tag> starts, case aside, at or after 'from' */
+static size_t status_html_find(size_t from, const char *tag)
+{
+    size_t n = strlen(tag), i;
+
+    for (i = from ; i + n <= status_html_len ; ++i)
+        if (strncasecmp(status_html + i, tag, n) == 0)
+            return i;
+    return status_html_len;
+}
+
+static void status_html_flush(void)
+{
+    size_t at = 0;
+
+    while (at < status_html_len)
+    {
+        size_t start = status_html_find(at, "<banner");
+        size_t end;
+        if (start == status_html_len)
+            break;
+        end = status_html_find(start, "</banner>");
+        end = end < status_html_len ? end + 9 : status_html_len;
+        oshtml_print_main(status_html + start, end - start);
+        at = end;
+    }
+    status_html_len = 0;
+}
+#endif
+
 void os_status(int stat)
 {
+#ifdef EMGLKEN
+    if (curwin == 1 && stat != 1)
+        status_html_flush();
+#endif
     curwin = stat;
 
     if (stat == 1)

@@ -9,7 +9,6 @@
 
 /* Access a file - determine if the file exists. */
 int osfacc(const char *fname) {
-    fprintf(stderr, "QDBG osfacc %s\n", fname);
     if (fname[0] == '\0') {
         return 1;
     }
@@ -76,13 +75,11 @@ osfildef *open_file_generic(const char *fname, glui32 binary, glui32 fmode, glui
 
 /* Open binary file for reading. */
 osfildef *osfoprb(const char *fname, os_filetype_t typ) {
-    fprintf(stderr, "QDBG osfoprb %s\n", fname);
     return open_file_generic(fname, fileusage_BinaryMode, filemode_Read, 0);
 }
 
 /* Open text file for reading. */
 osfildef *osfoprt(const char *fname, os_filetype_t typ) {
-    fprintf(stderr, "QDBG osfoprt %s\n", fname);
     return open_file_generic(fname, fileusage_TextMode, filemode_Read, 0);
 }
 
@@ -90,7 +87,6 @@ osfildef *osfoprt(const char *fname, os_filetype_t typ) {
  * truncate the existing contents.  Create a new file if it doesn't
  * already exist. */
 osfildef *osfoprwtb(const char *fname, os_filetype_t typ) {
-    fprintf(stderr, "QDBG osfoprwtb %s\n", fname);
     return open_file_generic(fname, fileusage_BinaryMode, filemode_ReadWrite, 1);
 }
 
@@ -98,19 +94,16 @@ osfildef *osfoprwtb(const char *fname, os_filetype_t typ) {
  * truncate the existing contents.  Create a new file if it doesn't
  * already exist. */
 osfildef *osfoprwtt(const char *fname, os_filetype_t typ) {
-    fprintf(stderr, "QDBG osfoprwtt %s\n", fname);
     return open_file_generic(fname, fileusage_TextMode, filemode_ReadWrite, 1);
 }
 
 /* Open binary file for writing. */
 osfildef *osfopwb(const char *fname, os_filetype_t typ) {
-    fprintf(stderr, "QDBG osfopwb %s\n", fname);
     return open_file_generic(fname, fileusage_BinaryMode, filemode_Write, 0);
 }
 
 /* Open text file for writing. */
 osfildef *osfopwt(const char *fname, os_filetype_t typ) {
-    fprintf(stderr, "QDBG osfopwt %s\n", fname);
     return open_file_generic(fname, fileusage_TextMode, filemode_Write, 0);
 }
 

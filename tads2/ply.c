@@ -20,6 +20,7 @@ Modified
   04/04/92 MJRoberts     - creation
 */
 
+#include <stdio.h>
 #include "os.h"
 #include "std.h"
 #include "run.h"

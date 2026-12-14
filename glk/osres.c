@@ -46,6 +46,9 @@
  */
 
 #ifndef _WIN32
+#ifdef EMGLKEN
+#include <emscripten.h>
+#endif
 #include <dirent.h>
 #endif
 #include <stdio.h>
@@ -502,6 +505,19 @@ static struct { char path[PATH_MAX]; unsigned long ofs; glui32 usage, id; }
     quengle_res[QUENGLE_RESOURCES_MAX];
 static int quengle_res_count = 0;
 
+/*
+ *   a resource inside the game file: the page has the file's bytes and
+ *   copies just these. opening the file instead (osfoprb) makes remglk-rs
+ *   read all of it, a whole copy per picture that isn't given back (1893's
+ *   71 MB .gam reached wasm's 2 GB within its title screens)
+ */
+EM_JS(int, quengle_story_bytes, (const char *path, double ofs, unsigned char *dst, unsigned len), {
+    const b = Dialog.quengle_story_slice ? Dialog.quengle_story_slice(UTF8ToString(path), ofs, len) : null;
+    if (!b || b.length !== len) return 0;
+    HEAPU8.set(b, dst);
+    return 1;
+});
+
 static glui32 quengle_resource(glui32 usage, const char *path,
                                unsigned long ofs, unsigned long siz)
 {
@@ -514,6 +530,16 @@ static glui32 quengle_resource(glui32 usage, const char *path,
         if (quengle_res[i].usage == usage && quengle_res[i].ofs == ofs
             && strcmp(quengle_res[i].path, path) == 0)
             return quengle_res[i].id;
+
+    if (siz > 0 && (buf = malloc(siz)) != NULL)
+    {
+        if (quengle_story_bytes(path, (double)ofs, buf, (unsigned)siz))
+            id = usage == giblorb_ID_Snd ? quengle_add_sound(buf, (glui32)siz)
+                                         : quengle_add_image(buf, (glui32)siz);
+        free(buf);
+        if (id)
+            goto found;
+    }
 
     if ((fp = osfoprb(path, OSFTBIN)) == NULL)
         return 0;
@@ -537,6 +563,7 @@ static glui32 quengle_resource(glui32 usage, const char *path,
     }
     osfcls(fp);
 
+found:
     if (id && quengle_res_count < QUENGLE_RESOURCES_MAX)
     {
         strcpy(quengle_res[quengle_res_count].path, path);
