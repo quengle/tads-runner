@@ -1571,6 +1571,19 @@ static int show_image(parser *p, const oshtml_image *img)
         print_pending(p);
         c = cur_color(p);
         send_color(p, &c);
+#ifdef EMGLKEN
+        /*
+         *   quengle: remglk-rs sends no style with a picture, nor an empty
+         *   run, and the page centres a line by its first run's style. a
+         *   zero-width space at the line's start carries it
+         */
+        if (p->col == 0 && (p->sent.attr & OSSTY_CENTER) && !p->dst)
+        {
+            static const glui32 zwsp = 0x200B;
+            flush_out(p);
+            p->sink->put(p->ctx, &zwsp, 1);
+        }
+#endif
     }
     else if (p->col > 0 && !p->dst)
     {
