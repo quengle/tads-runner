@@ -3632,6 +3632,12 @@ void outstat(int *hidden, int *output_occurred)
     *output_occurred = outcnt;
 }
 
+/* quengle: whether the game has the main text in html mode (\H+), kept with its autosave */
+int out_quengle_html(void)
+{
+    return G_std_disp.html_mode;
+}
+
 /* set the flag to indicate that output has occurred */
 void outsethidden(void)
 {

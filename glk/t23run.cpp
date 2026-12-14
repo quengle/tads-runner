@@ -71,6 +71,7 @@ extern "C" {
 #include "voc.h"
 #include "fio.h"
 extern voccxdef *main_voc_ctx;
+int out_quengle_html(void);
 }
 
 extern "C" void quengle_autosave(void)
@@ -78,7 +79,25 @@ extern "C" void quengle_autosave(void)
     if (quengle_engine == 2)
     {
         if (main_voc_ctx)
+        {
+            /*
+             *   html mode isn't in a tads 2 save: init turns it on (\H+),
+             *   and a continue skips init. a file beside the save says it
+             *   was on (ply.c turns it on again)
+             */
+            osfildef *hf;
             fiosav(main_voc_ctx, (char *)quengle_autosave_path, (char *)"/story/game.gam");
+            if (out_quengle_html())
+            {
+                if ((hf = osfopwb("/autosave/tads.html", OSFTBIN)) != 0)
+                {
+                    osfwb(hf, "1", 1);
+                    osfcls(hf);
+                }
+            }
+            else if (osfacc("/autosave/tads.html") == 0)
+                osfdel("/autosave/tads.html");
+        }
     }
     else if (quengle_engine == 3)
     {

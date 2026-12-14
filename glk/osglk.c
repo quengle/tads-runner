@@ -376,6 +376,20 @@ void os_print(const char *str, size_t len)
         oshtml_print_status(str, len, &none, 0);
     }
 
+#ifdef EMGLKEN
+    /*
+     *   quengle: an html game's status line is a <BANNER> it writes in the
+     *   status mode (tads 2 adv.t: <banner id=StatusLine>), which only the
+     *   html parser of the main text takes apart: as in html tads, it goes
+     *   there
+     */
+    if (curwin == 1 && str && oshtml_is_html())
+    {
+        oshtml_print_main(str, len);
+        return;
+    }
+#endif
+
     if (curwin == 1)
     {
         glui32 buf[256];

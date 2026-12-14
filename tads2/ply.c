@@ -195,7 +195,13 @@ startover:
         else if (strcmp(restore_fname, "/autosave/tads.sav") == 0)
         {
             /* quengle: quietly; a broken autosave starts the game the usual way */
-            if (fiorso(voc, restore_fname))
+            if (fiorso(voc, restore_fname) == 0)
+            {
+                /* html mode as it was (t23run.cpp quengle_autosave) */
+                if (osfacc("/autosave/tads.html") == 0)
+                    outformat("\\H+");
+            }
+            else
             {
                 runrst(run);
                 voc_stk_ini(voc, (uint)VOC_STACK_SIZE);
