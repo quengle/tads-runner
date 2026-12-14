@@ -475,6 +475,7 @@ static void status_html_flush(void)
         oshtml_print_main(status_html + start, end - start);
         at = end;
     }
+    oshtml_flush();
     status_html_len = 0;
 }
 #endif
@@ -840,11 +841,29 @@ glui32 osglk_px_grid_width(int chars) { (void)chars; return 0; }
 glui32 osglk_px_grid_line(void) { return 0; }
 #endif /* OSGLK_PIXELS */
 
+#ifdef EMGLKEN
+glui32 quengle_window_get_id(winid_t win);
+#endif
+
 void osglk_set_window_bg(winid_t win, glui32 color)
 {
 #ifdef SPATTERLIGHT_GLK
     win_setbgnd(win->peer, color);
 #else
+#ifdef EMGLKEN
+    /*
+     *   quengle: a text banner's <BODY BGCOLOR> (1893's picture panel is
+     *   white, its status line black) is painted by the page; glk has no
+     *   paper for text windows. the main window keeps the theme
+     */
+    if (glk_window_get_type(win) != wintype_Graphics && win != mainwin)
+    {
+        EM_ASM({ if (Dialog.quengle_window_bg) Dialog.quengle_window_bg($0, $1); },
+               quengle_window_get_id(win),
+               color == zcolor_Default ? -1 : (int)color);
+        return;
+    }
+#endif
     if (glk_window_get_type(win) == wintype_Graphics)
         glk_window_set_background_color(win, color == zcolor_Default
                                         ? mainbg : color);

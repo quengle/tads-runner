@@ -127,7 +127,7 @@ index 0be9648..dc54c29 100644
          if style.is_some() {
              self.set_style(old_style);
 diff --git a/remglk_capi/src/glkapi.rs b/remglk_capi/src/glkapi.rs
-index a597ee6..8171fd8 100644
+index a597ee6..72232e4 100644
 --- a/remglk_capi/src/glkapi.rs
 +++ b/remglk_capi/src/glkapi.rs
 @@ -590,7 +590,15 @@ pub extern "C" fn glk_style_distinguish(_win: WindowPtr, _style1: u32, _style2:
@@ -147,7 +147,7 @@ index a597ee6..8171fd8 100644
      write_ptr(result_ptr, 0);
      0
  }
-@@ -690,6 +698,38 @@ pub extern "C" fn glk_window_get_size(win: WindowPtr, width_ptr: *mut u32, heigh
+@@ -690,6 +698,44 @@ pub extern "C" fn glk_window_get_size(win: WindowPtr, width_ptr: *mut u32, heigh
      write_ptr(width_ptr, width as u32);
  }
  
@@ -174,6 +174,12 @@ index a597ee6..8171fd8 100644
 +            unsafe {*out.add(i) = *v;}
 +        }
 +    }
++}
++
++/** quengle: the window's id on the page (glkote's), for what the layer tells the page about it directly */
++#[no_mangle]
++pub extern "C" fn quengle_window_get_id(win: WindowPtr) -> u32 {
++    lock!(from_ptr(win, "quengle_window_get_id")).id
 +}
 +
 +/** quengle: the lines a text buffer's text takes (see BufferWindow::quengle_lines) */

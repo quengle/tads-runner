@@ -740,6 +740,16 @@ static int tag_choose_split(tagban_t *tb, const oshtml_banner *ban,
         *size = *num <= 0 ? 0 : (glui32)*num;
         pixels = 1;
 #ifdef OSGLK_PIXELS
+        /*
+         *   a status line at least as tall as a line of its grid: 1893 asks
+         *   for 20 pixels, which the display's grid lines are taller than,
+         *   and a grid with no row loses its text
+         */
+        if (type == wintype_TextGrid && !vertical && *size > 0
+            && *size < osglk_px_grid_line())
+            *size = osglk_px_grid_line();
+#endif /* OSGLK_PIXELS */
+#ifdef OSGLK_PIXELS
         /* as it shrank or grew the last time, so it needn't change first */
         if (!isnew && tb->px_asked == *num
             && (vertical ? tb->px_shrunk : tb->px_grown))
