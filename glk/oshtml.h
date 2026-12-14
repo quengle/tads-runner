@@ -132,7 +132,7 @@ void osglk_draw_side_picture(winid_t win, const oshtml_image *img,
  *   keep to characters.
  */
 /* Gargoyle's window origins and cell sizes are in its overlay module */
-#if defined(SPATTERLIGHT_GLK) \
+#if defined(SPATTERLIGHT_GLK) || defined(EMGLKEN) \
     || (defined(GLK_MODULE_GARGLKWINSIZE) && defined(GLK_MODULE_GARGLKOVERLAY))
 #define OSGLK_PIXELS
 

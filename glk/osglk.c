@@ -82,7 +82,14 @@ static int osglk_links_ok(void);
 
 static int os_get_sysinfo_text(int code, long *result);
 
+static int os_get_sysinfo_real(int code, void *param, long *result);
 int os_get_sysinfo(int code, void *param, long *result)
+{
+    int ok = os_get_sysinfo_real(code, param, result);
+    fprintf(stderr, "QDBG sysinfo %d -> %d %ld\n", code, ok, ok ? *result : -1L);
+    return ok;
+}
+static int os_get_sysinfo_real(int code, void *param, long *result)
 {
     if (!osglk_html_target())
         return os_get_sysinfo_text(code, result);
@@ -258,6 +265,10 @@ static void measure_colors(void)
 
     if (!glk_style_measure(mainwin, style_Normal, stylehint_BackColor, &mainbg))
         mainbg = 0;
+#ifdef EMGLKEN
+    /* quengle: the theme's background, which the page shows through (themeCanvas in emglken.js) */
+    mainbg = 0xFEFDFC;
+#endif
 
     if (!grid)
         grid = glk_window_open(mainwin, winmethod_Above | winmethod_Fixed, 1,
@@ -562,6 +573,89 @@ glui32 osglk_px_grid_line(void)
 {
     return (glui32)ceil(gcellh - 0.001) + 2 * (glui32)ggridmarginy;
 }
+#elif defined(EMGLKEN)
+/*
+ *   quengle: remglk-rs lays the windows out from the display's metrics, and
+ *   gives them (quengle_window_get_box, quengle_get_metrics) and a count of a
+ *   text buffer's lines (quengle_window_get_lines, see remglk.patch)
+ */
+void quengle_window_get_box(winid_t win, double *left, double *top,
+                            double *width, double *height);
+void quengle_get_metrics(double *out);
+glui32 quengle_window_get_lines(winid_t win);
+
+/* buffer cell w/h, buffer margins x/y, grid cell w/h, grid margins x/y */
+static double quengle_metric(int n)
+{
+    double m[8] = { 0 };
+    quengle_get_metrics(m);
+    return m[n];
+}
+
+glui32 osglk_px_width(winid_t win)
+{
+    double w = 0;
+
+    if (glk_window_get_type(win) == wintype_Graphics)
+    {
+        glui32 gw = 0;
+        glk_window_get_size(win, &gw, NULL);
+        return gw;
+    }
+    quengle_window_get_box(win, NULL, NULL, &w, NULL);
+    if (glk_window_get_type(win) == wintype_TextBuffer)
+        w -= quengle_metric(2);
+    return w > 0 ? (glui32)w : 0;
+}
+
+glui32 osglk_px_root_width(void)
+{
+    winid_t root = glk_window_get_root();
+    double w = 0;
+
+    if (!root)
+        return 0;
+    quengle_window_get_box(root, NULL, NULL, &w, NULL);
+    return w > 0 ? (glui32)w : 0;
+}
+
+/* a side's margin: glkote's metrics give both sides together */
+void osglk_px_margins(winid_t win, glui32 *x, glui32 *y)
+{
+    int buf = win && glk_window_get_type(win) == wintype_TextBuffer;
+
+    if (x)
+        *x = buf ? (glui32)(quengle_metric(2) / 2) : 0;
+    if (y)
+        *y = buf ? (glui32)(quengle_metric(3) / 2) : 0;
+}
+
+double osglk_px_cellw(void)
+{
+    return quengle_metric(0);
+}
+
+double osglk_px_cellh(void)
+{
+    return quengle_metric(1);
+}
+
+int osglk_px_text_height(winid_t win)
+{
+    (void)win;
+    return 0;
+}
+
+glui32 osglk_px_grid_width(int chars)
+{
+    return (glui32)ceil((chars > 0 ? chars : 0) * quengle_metric(4) - 0.001)
+        + (glui32)quengle_metric(6);
+}
+
+glui32 osglk_px_grid_line(void)
+{
+    return (glui32)ceil(quengle_metric(5) - 0.001) + (glui32)quengle_metric(7);
+}
 #else /* the GARGLKWINSIZE and GARGLKOVERLAY modules */
 glui32 osglk_px_width(winid_t win)
 {
@@ -652,8 +746,13 @@ glui32 osglk_px_grid_line(void)
  */
 int osglk_px_lines(winid_t win)
 {
+#ifdef EMGLKEN
+    return glk_window_get_type(win) == wintype_TextBuffer
+        ? (int)quengle_window_get_lines(win) : 0;
+#else
     return glk_window_get_type(win) == wintype_TextBuffer
         ? garglk_tads_os_banner_size(win) : 0;
+#endif
 }
 #else
 int osglk_px_text_height(winid_t win) { (void)win; return 0; }
@@ -704,7 +803,8 @@ void osglk_zcolors(glui32 fg, glui32 bg)
 
 void osglk_zcolors_stream(strid_t str, glui32 fg, glui32 bg)
 {
-#ifndef SPATTERLIGHT_GLK
+    /* quengle: glkote colours each window's text and paper on its own */
+#if !defined(SPATTERLIGHT_GLK) && !defined(EMGLKEN)
     /*
      *   Gargoyle's colours are the last ones set in any window: a
      *   background is every window's paper, and a text colour that of all
