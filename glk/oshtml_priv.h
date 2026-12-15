@@ -246,6 +246,9 @@ struct oshtml_parser
     /* the text colour from <BODY>, which outlasts clearing the window */
     os_color_t text;
 
+    /* <BODY LINK>: the colour of a link in the body's text colour */
+    os_color_t link;
+
     /*
      *   TADS 3: a right, center or decimal <TAB>, and the text after it;
      *   or a centred line, which the window doesn't centre (center_hold)

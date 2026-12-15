@@ -1094,16 +1094,50 @@ static const struct { const char *name; os_color_t color; } colors[] =
     { "statustext", OS_COLOR_P_STATUSLINE },
     { "statusbg",   OS_COLOR_P_STATUSBG },
     { "input",      OS_COLOR_P_INPUT },
+    /* our links are the text's colour, whatever their state */
+    { "link",       OS_COLOR_P_TEXT },
+    { "alink",      OS_COLOR_P_TEXT },
+    { "hlink",      OS_COLOR_P_TEXT },
+    { "vlink",      OS_COLOR_P_TEXT },
 };
 
+static int parse_color_name(const glui32 *v, size_t len, os_color_t *out);
+
+/*
+ *   Black comes out as 1/1/1: osglk_set_text_color reads 0 on a transparent
+ *   background as the theme's colour (Hill Ridge Lost & Found sends that)
+ */
 static int parse_color(const glui32 *v, size_t len, os_color_t *out)
+{
+    if (!parse_color_name(v, len, out))
+        return 0;
+    if (*out == 0)
+        *out = os_rgb_color(1, 1, 1);
+    return 1;
+}
+
+static int is_hex6(const glui32 *v, size_t len)
 {
     size_t i;
 
-    if (len != 0 && v[0] == '#')
+    if (len != 6)
+        return 0;
+    for (i = 0 ; i < len ; ++i)
+        if (!((v[i] >= '0' && v[i] <= '9') || (v[i] >= 'a' && v[i] <= 'f')
+              || (v[i] >= 'A' && v[i] <= 'F')))
+            return 0;
+    return 1;
+}
+
+static int parse_color_name(const glui32 *v, size_t len, os_color_t *out)
+{
+    size_t i;
+
+    /* "#446699", and as browsers take it, "446699" */
+    if (len != 0 && (v[0] == '#' || is_hex6(v, len)))
     {
         unsigned long val = 0;
-        for (i = 1 ; i < len ; ++i)
+        for (i = v[0] == '#' ? 1 : 0 ; i < len ; ++i)
         {
             glui32 c = v[i];
             if (c >= '0' && c <= '9')
@@ -1389,7 +1423,6 @@ static os_color_t pic_page_color(os_color_t fg, os_color_t bg)
 /* <BODY>: the window background */
 static void set_body(parser *p, os_color_t bg)
 {
-    contrast_text(p, bg);
     p->text = p->cur.fg;
     if (p == &fmt)
     {
@@ -2641,7 +2674,7 @@ static void tag_a(parser *p, const tag_info *tg)
 {
     attr_iter it;
     size_t href = 0, hreflen = 0;
-    int have_href = 0, link_flags = 0;
+    int have_href = 0, link_flags = 0, plain = 0;
 
     if (p->ignore)
         return;
@@ -2664,9 +2697,19 @@ static void tag_a(parser *p, const tag_info *tg)
             link_flags |= OSLINK_NOENTER;
         else if (attr_named(&it, "append"))
             link_flags |= OSLINK_APPEND;
+        else if (attr_named(&it, "plain"))
+            plain = 1;
     }
     if (have_href && !p->dst)
+    {
         p->cur.link = (int)href_link(tg->t + href, hreflen, link_flags);
+        /* PLAIN: shown "as though it were normal text" (HTML TADS);
+           else <BODY LINK>, unless a <FONT COLOR> gave the link its own */
+        if (plain)
+            osglk_plain_link(p->cur.link);
+        else if (p->cur.fg == p->text && !os_color_is_param(p->link))
+            p->cur.fg = p->link;
+    }
 }
 
 /* <MAP NAME>: the <AREA>s that follow are its */
@@ -2871,6 +2914,7 @@ static void tag_body(parser *p, const tag_info *tg)
     if (p->ignore || tg->end)
         return;
     p->cur.fg = OS_COLOR_P_TEXT;
+    p->link = OS_COLOR_P_TEXT;
     tag_attrs(p, tg, &it, 0);
     while (attr_next(&it))
     {
@@ -2878,6 +2922,8 @@ static void tag_body(parser *p, const tag_info *tg)
 
         if (attr_named(&it, "text"))
             parse_color(v, it.vlen, &p->cur.fg);
+        else if (attr_named(&it, "link"))
+            parse_color(v, it.vlen, &p->link);
         else if (attr_named(&it, "bgcolor"))
             parse_color(v, it.vlen, &body_bg);
         else if (attr_named(&it, "background"))
@@ -3762,6 +3808,7 @@ oshtml_parser *oshtml_new(const oshtml_sink *sink, void *ctx)
     p->sent = p->cur;
     p->screen = OS_COLOR_P_TEXTBG;
     p->text = OS_COLOR_P_TEXT;
+    p->link = OS_COLOR_P_TEXT;
     return p;
 }
 

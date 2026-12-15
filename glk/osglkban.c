@@ -1490,9 +1490,23 @@ void os_banner_set_color(void *banner_handle, os_color_t fg, os_color_t bg)
         banner_set_color(banner, fg, bg);
 }
 
+static void banner_set_screen_color(osbanid_t banner, os_color_t color);
+
+/*
+ *   The game's bannerSetScreenColor.  A text banner in HTML takes its colour
+ *   from <BODY BGCOLOR> only (as in HTML TADS: the XTads tests have it "no
+ *   effect" there)
+ */
 void os_banner_set_screen_color(void *banner_handle, os_color_t color)
 {
     osbanid_t banner = banner_handle;
+    if (!banner || !banner->valid || banner->html)
+        return;
+    banner_set_screen_color(banner, color);
+}
+
+static void banner_set_screen_color(osbanid_t banner, os_color_t color)
+{
     glui32 bgscreen;
 
     if (!banner || !banner->valid)
@@ -1555,7 +1569,7 @@ static void html_set_color(void *ctx, os_color_t fg, os_color_t bg)
 
 static void html_set_screen_color(void *ctx, os_color_t color)
 {
-    os_banner_set_screen_color(ctx, color);
+    banner_set_screen_color(ctx, color);
 }
 
 static int html_width(void *ctx)

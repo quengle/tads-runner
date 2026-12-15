@@ -849,6 +849,15 @@ glui32 osglk_px_grid_line(void) { return 0; }
 glui32 quengle_window_get_id(winid_t win);
 #endif
 
+void osglk_plain_link(int link)
+{
+#ifdef EMGLKEN
+    EM_ASM({ if (Dialog.quengle_plain_link) Dialog.quengle_plain_link($0); }, link);
+#else
+    (void)link;
+#endif
+}
+
 void osglk_set_window_bg(winid_t win, glui32 color)
 {
 #ifdef SPATTERLIGHT_GLK
@@ -856,11 +865,11 @@ void osglk_set_window_bg(winid_t win, glui32 color)
 #else
 #ifdef EMGLKEN
     /*
-     *   quengle: a text banner's <BODY BGCOLOR> (1893's picture panel is
-     *   white, its status line black) is painted by the page; glk has no
-     *   paper for text windows. the main window keeps the theme
+     *   quengle: a text window's <BODY BGCOLOR> (1893's picture panel is
+     *   white, its status line black) is painted by the page, under the
+     *   player's game colors setting; glk has no paper for text windows
      */
-    if (glk_window_get_type(win) != wintype_Graphics && win != mainwin)
+    if (glk_window_get_type(win) != wintype_Graphics)
     {
         EM_ASM({ if (Dialog.quengle_window_bg) Dialog.quengle_window_bg($0, $1); },
                quengle_window_get_id(win),
@@ -992,6 +1001,26 @@ os_color_t osglk_body_color(os_color_t fg)
     return fg == body_text ? OS_COLOR_P_TEXT : fg;
 }
 
+/*
+ *   A parameter colour as the theme has it now (emglken.js
+ *   quengle_theme_rgb): 0xRRGGBB, black as 1/1/1, which the code here would
+ *   take for the theme's text colour
+ */
+glui32 osglk_theme_rgb(os_color_t color)
+{
+#ifdef EMGLKEN
+    int rgb = EM_ASM_INT({
+        return Dialog.quengle_theme_rgb ? Dialog.quengle_theme_rgb($0) : -1;
+    }, (int)(color >> 24));
+    if (rgb < 0)
+        return zcolor_Default;
+    return rgb == 0 ? 0x010101 : (glui32)rgb;
+#else
+    (void)color;
+    return zcolor_Default;
+#endif
+}
+
 /* os_set_text_color, once the HTML parser has caught up */
 void osglk_set_text_color(os_color_t fg, os_color_t bg)
 {
@@ -1007,67 +1036,19 @@ void osglk_set_text_color(os_color_t fg, os_color_t bg)
         changedfg = 1;
     }
 
-    switch (fg) {
-        case OS_COLOR_P_TRANSPARENT:
-            fg = zcolor_Default;
-            changedfg = 1;
-            break;
-        case OS_COLOR_P_TEXT:
-            fg = zcolor_Default;
-            changedfg = 1;
-            break;
-        case OS_COLOR_P_TEXTBG:
-            fprintf(stderr, "Ignoring attempt to set foreground color "
-                    "to OS_COLOR_P_TEXTBG\n");
-            break;
-        case OS_COLOR_P_STATUSLINE:
-            fprintf(stderr, "Ignoring attempt to set foreground color "
-                    "to OS_COLOR_P_STATUSLINE\n");
-            break;
-        case OS_COLOR_P_STATUSBG:
-            fprintf(stderr, "Ignoring attempt to set foreground color "
-                    "to OS_COLOR_P_STATUSBG\n");
-            break;
-        case OS_COLOR_P_INPUT:
-            fprintf(stderr, "Ignoring attempt to set foreground color "
-                    "to OS_COLOR_P_INPUT\n");
-            break;
-        default:
-            changedfg = 1;
-            break;
-    }
+    /* the text's colour and the page's are the theme's, so they follow it;
+       the other parameter colours, the theme's as it is now */
+    if (fg == OS_COLOR_P_TRANSPARENT || fg == OS_COLOR_P_TEXT)
+        fg = zcolor_Default;
+    else if (os_color_is_param(fg))
+        fg = osglk_theme_rgb(fg);
+    changedfg = 1;
 
-    switch (bg) {
-        case OS_COLOR_P_TRANSPARENT:
-            bg = zcolor_Default;
-            changedbg = 1;
-            break;
-        case OS_COLOR_P_TEXT:
-            fprintf(stderr, "Ignoring attempt to set background color "
-                    "to OS_COLOR_P_TEXT\n");
-            break;
-        case OS_COLOR_P_TEXTBG:
-            fprintf(stderr, "Trying to set background color "
-                    "to OS_COLOR_P_TEXTBG\n");
-            bg = zcolor_Default;
-            changedbg = 1;
-            break;
-        case OS_COLOR_P_STATUSLINE:
-            fprintf(stderr, "Ignoring attempt to set background color "
-                    "to OS_COLOR_P_STATUSLINE\n");
-            break;
-        case OS_COLOR_P_STATUSBG:
-            fprintf(stderr, "Ignoring attempt to set background color "
-                    "to OS_COLOR_P_STATUSBG\n");
-            break;
-        case OS_COLOR_P_INPUT:
-            fprintf(stderr, "Ignoring attempt to set background color "
-                    "to OS_COLOR_P_INPUT\n");
-            break;
-        default:
-            changedbg = 1;
-            break;
-    }
+    if (bg == OS_COLOR_P_TRANSPARENT || bg == OS_COLOR_P_TEXTBG)
+        bg = zcolor_Default;
+    else if (os_color_is_param(bg))
+        bg = osglk_theme_rgb(bg);
+    changedbg = 1;
 
     if (changedfg && changedbg) {
         osglk_zcolors((glui32)fg, (glui32)bg);
@@ -1080,10 +1061,12 @@ void osglk_set_text_color(os_color_t fg, os_color_t bg)
 
 void os_set_screen_color(os_color_t color)
 {
-    /* the parameter colours (text background, transparent...) are the
-       theme's background */
-    if (os_color_is_param(color))
+    /* the page's own and transparent are the theme's background, which
+       follows it; the other parameter colours, the theme's as it is now */
+    if (color == OS_COLOR_P_TEXTBG || color == OS_COLOR_P_TRANSPARENT)
         color = zcolor_Default;
+    else if (os_color_is_param(color))
+        color = osglk_theme_rgb(color);
 
     main_bg = (glui32)color;
     if (mainwin)
