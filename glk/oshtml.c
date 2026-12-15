@@ -3045,8 +3045,18 @@ static void read_cell_attrs(parser *p, const tag_info *tg, int table,
                 && v[vlen - 1] != '%';
         }
         else if (attr_named(&it, "bgcolor"))
+        {
+            /* the page's colour and transparent are no colour of its own;
+               the other parameter colours (link, statusbg...), the theme's */
             c->bg_ok = parse_color(v, vlen, &c->bg)
-                && !os_color_is_param(c->bg);
+                && c->bg != OS_COLOR_P_TEXTBG && c->bg != OS_COLOR_P_TRANSPARENT;
+            if (c->bg_ok && os_color_is_param(c->bg))
+            {
+                glui32 rgb = osglk_theme_rgb(c->bg);
+                c->bg_ok = rgb != zcolor_Default;
+                c->bg = (os_color_t)rgb;
+            }
+        }
     }
 }
 
