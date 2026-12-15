@@ -849,12 +849,13 @@ glui32 osglk_px_grid_line(void) { return 0; }
 glui32 quengle_window_get_id(winid_t win);
 #endif
 
-void osglk_plain_link(int link)
+void osglk_plain_link(int link, int hidden)
 {
 #ifdef EMGLKEN
-    EM_ASM({ if (Dialog.quengle_plain_link) Dialog.quengle_plain_link($0); }, link);
+    EM_ASM({ if (Dialog.quengle_plain_link) Dialog.quengle_plain_link($0, $1); }, link, hidden);
 #else
     (void)link;
+    (void)hidden;
 #endif
 }
 

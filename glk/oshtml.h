@@ -164,8 +164,9 @@ glui32 osglk_px_grid_line(void);
 
 /* a window's background, zcolor_Default for the theme's */
 void osglk_set_window_bg(winid_t win, glui32 color);
-/* an <A PLAIN> link: the display shows it as the text around it */
-void osglk_plain_link(int link);
+/* an <A PLAIN> link: the display shows it as the text around it; <A HIDDEN>
+   too, but as a link under the pointer */
+void osglk_plain_link(int link, int hidden);
 glui32 osglk_theme_rgb(os_color_t color);
 
 /*

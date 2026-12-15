@@ -2699,14 +2699,19 @@ static void tag_a(parser *p, const tag_info *tg)
             link_flags |= OSLINK_APPEND;
         else if (attr_named(&it, "plain"))
             plain = 1;
+        /* html tads: drawn as plain text, the link's look under the
+           pointer only */
+        else if (attr_named(&it, "hidden") && !plain)
+            plain = 2;
     }
     if (have_href && !p->dst)
     {
         p->cur.link = (int)href_link(tg->t + href, hreflen, link_flags);
-        /* PLAIN: shown "as though it were normal text" (HTML TADS);
-           else <BODY LINK>, unless a <FONT COLOR> gave the link its own */
+        /* PLAIN: shown "as though it were normal text" (HTML TADS), and
+           HIDDEN till the pointer is on it; else <BODY LINK>, unless a
+           <FONT COLOR> gave the link its own */
         if (plain)
-            osglk_plain_link(p->cur.link);
+            osglk_plain_link(p->cur.link, plain == 2);
         else if (p->cur.fg == p->text && !os_color_is_param(p->link))
             p->cur.fg = p->link;
     }
