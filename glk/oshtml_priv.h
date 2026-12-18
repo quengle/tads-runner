@@ -246,7 +246,7 @@ struct oshtml_parser
     /* the text colour from <BODY>, which outlasts clearing the window */
     os_color_t text;
 
-    /* <BODY LINK>: the colour of a link in the body's text colour */
+    /* <BODY LINK>: the color of a link in the body's text color */
     os_color_t link;
 
     /*

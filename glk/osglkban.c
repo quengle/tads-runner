@@ -1493,7 +1493,7 @@ void os_banner_set_color(void *banner_handle, os_color_t fg, os_color_t bg)
 static void banner_set_screen_color(osbanid_t banner, os_color_t color);
 
 /*
- *   The game's bannerSetScreenColor.  A text banner in HTML takes its colour
+ *   The game's bannerSetScreenColor.  A text banner in HTML takes its color
  *   from <BODY BGCOLOR> only (as in HTML TADS: the XTads tests have it "no
  *   effect" there)
  */

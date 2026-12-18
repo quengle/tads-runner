@@ -916,7 +916,7 @@ void osglk_zcolors(glui32 fg, glui32 bg)
 
 void osglk_zcolors_stream(strid_t str, glui32 fg, glui32 bg)
 {
-    /* quengle: glkote colours each window's text and paper on its own */
+    /* quengle: glkote colors each window's text and paper on its own */
 #if !defined(SPATTERLIGHT_GLK) && !defined(EMGLKEN)
     /*
      *   Gargoyle's colours are the last ones set in any window: a
@@ -1003,9 +1003,9 @@ os_color_t osglk_body_color(os_color_t fg)
 }
 
 /*
- *   A parameter colour as the theme has it now (emglken.js
+ *   A parameter color as the theme has it now (emglken.js
  *   quengle_theme_rgb): 0xRRGGBB, black as 1/1/1, which the code here would
- *   take for the theme's text colour
+ *   take for the theme's text color
  */
 glui32 osglk_theme_rgb(os_color_t color)
 {
@@ -1037,8 +1037,8 @@ void osglk_set_text_color(os_color_t fg, os_color_t bg)
         changedfg = 1;
     }
 
-    /* the text's colour and the page's are the theme's, so they follow it;
-       the other parameter colours, the theme's as it is now */
+    /* the text's color and the page's are the theme's, so they follow it;
+       the other parameter colors, the theme's as it is now */
     if (fg == OS_COLOR_P_TRANSPARENT || fg == OS_COLOR_P_TEXT)
         fg = zcolor_Default;
     else if (os_color_is_param(fg))
@@ -1063,7 +1063,7 @@ void osglk_set_text_color(os_color_t fg, os_color_t bg)
 void os_set_screen_color(os_color_t color)
 {
     /* the page's own and transparent are the theme's background, which
-       follows it; the other parameter colours, the theme's as it is now */
+       follows it; the other parameter colors, the theme's as it is now */
     if (color == OS_COLOR_P_TEXTBG || color == OS_COLOR_P_TRANSPARENT)
         color = zcolor_Default;
     else if (os_color_is_param(color))

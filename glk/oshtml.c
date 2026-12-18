@@ -1094,7 +1094,7 @@ static const struct { const char *name; os_color_t color; } colors[] =
     { "statustext", OS_COLOR_P_STATUSLINE },
     { "statusbg",   OS_COLOR_P_STATUSBG },
     { "input",      OS_COLOR_P_INPUT },
-    /* our links are the text's colour, whatever their state */
+    /* our links are the text's color, whatever their state */
     { "link",       OS_COLOR_P_TEXT },
     { "alink",      OS_COLOR_P_TEXT },
     { "hlink",      OS_COLOR_P_TEXT },
@@ -1105,7 +1105,7 @@ static int parse_color_name(const glui32 *v, size_t len, os_color_t *out);
 
 /*
  *   Black comes out as 1/1/1: osglk_set_text_color reads 0 on a transparent
- *   background as the theme's colour (Hill Ridge Lost & Found sends that)
+ *   background as the theme's color (Hill Ridge Lost & Found sends that)
  */
 static int parse_color(const glui32 *v, size_t len, os_color_t *out)
 {
@@ -1607,7 +1607,7 @@ static int show_image(parser *p, const oshtml_image *img)
 #ifdef EMGLKEN
         /*
          *   quengle: remglk-rs sends no style with a picture, nor an empty
-         *   run, and the page centres a line by its first run's style. a
+         *   run, and the page centers a line by its first run's style. a
          *   zero-width space at the line's start carries it
          */
         if (p->col == 0 && (p->sent.attr & OSSTY_CENTER) && !p->dst)
@@ -3051,8 +3051,8 @@ static void read_cell_attrs(parser *p, const tag_info *tg, int table,
         }
         else if (attr_named(&it, "bgcolor"))
         {
-            /* the page's colour and transparent are no colour of its own;
-               the other parameter colours (link, statusbg...), the theme's */
+            /* the page's color and transparent are no color of its own;
+               the other parameter colors (link, statusbg...), the theme's */
             c->bg_ok = parse_color(v, vlen, &c->bg)
                 && c->bg != OS_COLOR_P_TEXTBG && c->bg != OS_COLOR_P_TRANSPARENT;
             if (c->bg_ok && os_color_is_param(c->bg))
